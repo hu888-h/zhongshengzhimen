@@ -1,0 +1,20 @@
+# 构建与发布产物
+build/
+dist/
+*.zip
+*.exe
+*.obj
+*.o
+*.pdb
+
+# 运行时生成（存档 / 设置）
+saves/
+settings.json
+*.tmp
+
+# 编辑器 / 系统
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
