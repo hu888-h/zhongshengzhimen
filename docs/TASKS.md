@@ -142,6 +142,7 @@
 - ✅ **M7-4 一键构建与发布包**：`build.bat` 扩展为 configure → build → `ctest --output-on-failure` → `python tools\package.py --check`（支持 `--no-test` / `--no-package`）；新增 `tools/package.py`（纯标准库：从 `CMakeLists.txt` 读版本号，打包 `build/bin/zhongshengzhimen.exe` + `assets/` + `README.md`，拒绝 `saves/`、`settings.json`、`quick.json`、`zsm_tests.exe`、`*.tmp`，`--check` 校验条目 / 必要文件 / CRC）；`CMakeLists.txt` 对 MinGW 可执行文件加 `-static -static-libgcc -static-libstdc++` 静态链接运行时，`objdump` 确认不再依赖 `libstdc++-6.dll` / `libgcc_s_seh-1.dll`；产物 `dist/zhongshengzhimen-v0.8.0-win64.zip`（36 个条目，原始 39.53MB → zip 20.67MB）；解压到临时目录、在仅含系统目录的 `PATH` 下运行标题 / 云栖镇冒烟均 exit=0，且运行后不生成多余文件。
 - ✅ **截图**：`docs/screenshots/m7_title.png`（标题页脚 v0.8.0）、`m7_load_corrupt.png`（读档菜单 `s2=corrupt` 损坏槽提示）。
 - **验收**：✅ 通过 —— `build.bat` 一键完成构建 + 单元测试（316 checks）+ 打包校验；`ctest` 0.29s 全通过；长时运行 / 损坏存档 / 损坏设置 / 全流程冒烟回归通过；双击 / 解压 `dist/zhongshengzhimen-v0.8.0-win64.zip` 内 exe 即可游玩（静态链接，不依赖 MinGW DLL）。
+- ✅ **仓库发布与联网优化调研（2026-12-27）**：GitHub 创建公开仓库 `hu888-h/zhongshengzhimen` 并推送 v0.8.0（`main`，提交 `0860292`，含 `.gitignore`：忽略 `build/`、`dist/`、`saves/`、`settings.json` 等）；联网检索 raylib 官方模板 / raylib-extras RPGExample / raylib-arpg / IvyRPG / CMake 与 fonttools 文档等资料，对照本仓库产出 `docs/OPTIMIZATION.md`（P0：字体子集化 30.6MB、剔除 `raylib/examples` 56MB、GitHub Actions CI、小地图/地图层 RenderTexture 缓存；P1：BGM 改 Music 流式 + OGG、CMakePresets/LTO/strip、冒烟纳入 CTest、sanitizer/clang-tidy、存档 `.bak` 与版本迁移、LICENSE/NOTICE/图标/Release；P2：拆分 WorldScene、数值 JSON 化、渲染细节）。调研结论仅形成建议，尚未改代码。
 
 ## 三、二期可选
 
@@ -150,3 +151,4 @@
 - Boss 玩家系统（申请扮演 Boss）
 - 手柄支持
 - 地图编辑器 / Mod
+- 按 `docs/OPTIMIZATION.md` 落地优化：字体子集化、CI、BGM 流式、小地图缓存、WorldScene 拆分等
