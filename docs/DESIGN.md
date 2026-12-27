@@ -1021,6 +1021,30 @@ $exe = "D:\ai\罗小黑战记\build\bin\zhongshengzhimen.exe"
 
 **M7 已知限制**：① 单元测试只覆盖纯逻辑模块（Progression / Combat / Inventory / Enemy 狼群 / SaveSystem），不覆盖渲染、音频、输入与 WorldScene 完整流程（由冒烟脚本回归覆盖）；② 实机 30–60 分钟从头手打到通关仍未由真人完整计时验证，`side_chilian` 完整击杀交付闭环仍只走部分自动化路径；③ 冒烟模式禁用 VSync，不代表正常窗口帧率表现；④ `build.bat` 打包步骤依赖 PATH 中有 `python`（缺失时跳过打包并提示，不失败）；⑤ 仍无 GitHub Actions CI，构建与测试需本地执行。
 
+### 9.15 M8 技术备注（v0.9.0 · 优化与扩展）
+
+**版本**：`CMakeLists.txt` VERSION 0.9.0；`Config.h` kVersion `0.9.0` / kStageTag `M8 优化与扩展`；标题页脚 / 暂停副标题 / HUD 版本标记同步。存档与设置仍写 `kVersion`，旧档（`0.8.0` 及更早）读取逻辑不变。
+
+**资源与音频（M8-2）**：`tools/convert_bgm_ogg.py` 读取 `assets/bgm/*.wav`，用 `soundfile` 以 Vorbis 子类型写出 `.ogg`（默认删除 WAV，`--keep-wav` 保留）；仓库内 `town.ogg` 71KB / `explore.ogg` 89KB / `boss.ogg` 109KB。`Assets::PlayBgm(id, relPath)` 首次调用时 `ReadFileBytes` 进内存缓冲 `bgmBytes_`，`LoadMusicStreamFromMemory(".ogg", ...)` → `SetMusicLooping(true)` → `PlayMusicStream`；`Assets::UpdateBgm()` 每帧 `UpdateMusicStream`（已停止则重播）、`SetMusicVolume` 按主音量 × 音乐音量缩放；`Shutdown` 先 `StopBgm`（`UnloadMusicStream` + 清缓冲）。使用内存流而非路径流，是为了继续兼容中文路径（raylib 内部 `fopen` 不支持宽字符路径）。
+
+**渲染缓存（M8-3）**：`TileMap::EnsureLayerCache(Texture2D)` 在 `LoadRenderTexture(width*tile_size, height*tile_size)` 中一次性画完全图 ground（`DrawTextureRec` 逐格）+ decor（程序化 `DrawDecor`），`SetTextureFilter(TEXTURE_FILTER_POINT)`；`TileMap::Draw` 在缓存与当前 tileset id / 尺寸匹配时直接 `DrawTextureRec` 整图一次（GPU 裁剪），否则走原逐格回退；`Load` 开头与析构函数调用 `ReleaseLayerCache`（`UnloadRenderTexture`），`TileMap` 禁止拷贝。`WorldScene::EnsureMinimapCache` 以 `mapId_` + 尺寸为 key 烘焙小地图底图（颜色表 `MinimapTileColor` 与原实现一致），`DrawMinimap` 命中缓存时 1 次 `DrawTextureRec` + 动态点位（物件 / 仇恨敌人 / 队友 / 玩家），未命中时回退逐格。**关键约束**：缓存烘焙统一在 `WorldScene::Update` 开头 `EnsureRenderCaches()` 执行；`Game::Tick` 在 `scenes_.Draw` 外层已 `BeginTextureMode(target_)`，raylib 的 `EndTextureMode` 会绑定回默认 FBO，若在 Draw 内嵌套烘焙会破坏主 RenderTarget，因此禁止在 Draw 路径创建 RenderTexture，只保留纯绘制回退。
+
+**WorldScene 拆分（M8-4）**：`WorldScene.cpp`（~1600 行）负责 OnEnter/OnExit、Update、输入、BGM、教程、死亡、技能事件、领域、队友与世界绘制（Draw/Objects/DomainFx/Entities/DebugWorld/PrintDiagnostics）；`WorldSceneHud.cpp` 负责渲染缓存生命周期 + HUD（狼群血池、Hud、玩家状态、队友面板、小地图、教程气泡、技能条、调试面板、受伤暗角、toast）；`WorldSceneM5.cpp`（~1480 行）保留 M5 逻辑；`WorldSceneM5Draw.cpp` 负责 `DrawObjectsM5`（NPC / 商店 / 存档点 / 传送阵 / 宝箱 / 祭坛 / 试炼门 / 灵鹿 / Boss 落剑与剑气）与 `DrawHudM5`（任务追踪、交互提示、Boss 血条、演出黑边）。各 cpp 匿名命名空间内保留各自需要的调色板与辅助函数（`Alpha` / `DrawPanel` / `KeyLabel` / `WrapTextLines` / `DrawDeerAt` 等），不新增头文件依赖。
+
+**敌人数值表 JSON（M8-6）**：`assets/data/enemies.json` 结构 `{version, enemies:[{id,name,race,hostility,red_name,player_like,level,stats{hp,atk,def,speed,crit,crit_mult},radius,aggro,leash,trigger,range,arc,mult,hit_time,duration,cooldown,knock,patrol_scale,xp_pool,spirit_min,spirit_max,per_wolf_hp,skittish}]}`。`Enemy.cpp` 的 `Defs()` 单例首次调用时先复制内置 `kDefs` 作为回退，再 `Assets::LoadJson("data/enemies", "data/enemies.json")`；`BuildFromJson` 逐字段严格校验（缺失 / 类型不符抛异常；`race` 取 demon/human/beast，`hostility` 取 always/neutral/only_red；必须恰好覆盖 16 种 `EnemyKind` 位图 `0xFFFF`），成功则替换 `active` 并打印 `[enemies] loaded 16 defs from data/enemies.json`，失败打印 `[enemies] ... using builtin table`。`EnemyDef.kindId` 指向 `unique_ptr<std::string>` 的 `c_str()`、`name` 为指向同批稳定堆字符串的 `string_view`。`EnemyDefsFromJson()` 暴露加载结果；`EnemyDefByKind / EnemyKindFromId` 遍历 `Defs().active`。`tools/balance_report.py` 直接读取该 JSON，无需再解析 C++ 源码。修改数值流程：编辑 `assets/data/enemies.json` → 运行 `python tools/balance_report.py` 更新 `docs/BALANCE.md`；不要求重新编译（资源由 POST_BUILD 复制）。
+
+**等级之眼（M8-1）**：`Enemy::Draw(bool showLevel = false)` 名牌 `label = showLevel ? name + " Lv" + level : name`；`WorldScene::DrawEntities()` 传入 `inv_.has_eye()`；名牌使用字体图集已注册的「Lv」与数字字形。未持有等级之眼时所有敌人（含 Boss）只显示名字。
+
+**手柄（M8-7）**：`core/Input.cpp` 内 `kPadButtons[]` 定义 Xbox 布局按钮映射（十字键与 A/X/B/Y/RB/LB/RT/LT/Select/Start），左摇杆在 `PadDown`（移动）与 `MoveAxis`（模拟量，叠加键盘后归一化，死区 0.28）中读取；`RealDown / RealPressed / RealReleased` 同时检查键盘 / 鼠标绑定与当前第一个已连接手柄（`ActivePad()` 0–3）；`ConnectedGamepads()` 与 `GamepadDisplayName(0)` 在 `Game::Init` 打印 `[input] gamepad=N name=...` 或 `[input] gamepad=0 (keyboard+mouse)`。手柄不写入 `settings.json` 键位（键位页仍只管理 12 个键盘动作）。
+
+**构建优化（M8-8）**：`CMakePresets.json` v6：`base`（Ninja + BUILD_TESTING ON）派生 `release`（binaryDir 复用 `build/`，CMAKE_BUILD_TYPE=Release，ZSM_ENABLE_LTO=ON）、`debug`（build/debug，无 LTO）、`debug-asan`（Linux/WSL gcc/clang 的 ASan+UBSan 标志，MinGW 不适用）、`ci`（build/ci，Release + LTO + CTest）。`CMakeLists.txt`：`option(ZSM_ENABLE_LTO ... ON)`，当 Release 且非 MSVC 时 `CheckIPOSupported` → 若支持则对 `zsm_game` 与 `zhongshengzhimen` 设 `INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE`；MinGW 下 `zsm_game` 编译加 `$<$<CONFIG:Release>:-ffunction-sections -fdata-sections>`，`zhongshengzhimen` 链接加 `$<$<CONFIG:Release>:-Wl,--gc-sections -s>`（与既有 `-static -static-libgcc -static-libstdc++` 并用）。实测 Release：`ZSM: LTO enabled for Release`，链接阶段 `lto-wrapper` 4 / 13 LTRANS jobs，`zhongshengzhimen.exe` 3.66MB、`zsm_tests.exe` 2.68MB，`objdump -h` 无 debug / symtab 段。
+
+**标题立绘（M8-5）**：`assets/art/title_xiaohei.png` 640×640 RGBA 透明底（源图 1536×1536 经 LANCZOS 缩放 + optimize，281KB）。`TitleScene::DrawXiaoheiArt(tex, cx=766, groundY=650, t, alpha)`：`DrawTexturePro` 以 `(0.5s, 0.9s)` 为原点放置 400×400，使脚底对齐地面；`bob = sin(t*1.55)*3.2` 呼吸轻浮；先画落地椭圆阴影与 200px 青绿柔光；开场 0.9s 淡入复用 `eased`。`Assets::LoadTexture` 返回空（缺文件）时回退 `DrawCat` 程序化剪影，测试与旧资源仍可运行。
+
+**测试与发布（M8-9）**：`tests/test_main.cpp` 增第 8 组 `TestEnemyDefsJson`（`EnemyDefsFromJson`、按 id 查找、野猪 / 狼 / 守卫 / 野兔 / 赤练 / 钧天字段），共 340 checks；M8 冒烟：title 70 帧截图、town 60 帧截图、forest 240 帧移动攻击闪避、town 360 帧 F12 连切五图、损坏 `slot3.json` 读档菜单与 `--load 3` 回退、`--start ending`；发布包由 `build.bat` / `python tools/package.py --check` 重新生成 `dist/zhongshengzhimen-v0.9.0-win64.zip`。截图：`docs/screenshots/m8_title.png`（小黑立绘 + v0.9.0 页脚）、`m8_world_town.png`（缓存后 HUD 与小地图）、`m8_load_corrupt.png`（`s2=corrupt`）。
+
+**M8 已知限制**：① 手柄仅默认 Xbox 布局且只取第一个已连接手柄，不支持自定义 / 热切换重映射；`GamepadDisplayName` 依赖 raylib 映射表，Linux/WSL 下可能需要 `gamecontrollerdb`；② 小地图缓存 key 只含 `mapId_` 与尺寸，运行期动态改地图装饰不会刷新（当前地图为静态 JSON，无影响）；③ 敌人数值 JSON 非法时整体回退内置表（不做逐条合并）；④ 字体子集化、剔除 `raylib/examples`、GitHub Actions CI、LICENSE/NOTICE 仍未落地（见 `docs/OPTIMIZATION.md`）。
+
 ## 10. 风险与待定
 
 | 风险 | 应对 |

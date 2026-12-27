@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(zhongshengzhimen
-    VERSION 0.8.0
+    VERSION 0.9.0
     DESCRIPTION "《众生之门》—— 罗小黑战记同人 2D 动作冒险游戏"
     LANGUAGES C CXX)
 
@@ -52,7 +52,9 @@ add_library(zsm_game STATIC
     src/scene/ShopScene.cpp
     src/scene/TitleScene.cpp
     src/scene/WorldScene.cpp
+    src/scene/WorldSceneHud.cpp
     src/scene/WorldSceneM5.cpp
+    src/scene/WorldSceneM5Draw.cpp
     src/system/Inventory.cpp
     src/system/Progression.cpp
     src/system/Quest.cpp
@@ -64,17 +66,41 @@ target_include_directories(zsm_game PUBLIC src)
 target_include_directories(zsm_game SYSTEM PUBLIC third_party)
 target_link_libraries(zsm_game PUBLIC raylib)
 
+# ---------------- M8：Release 构建优化（LTO + 段回收 + strip） ----------------
+option(ZSM_ENABLE_LTO "Release 构建启用链接时优化 (LTO)" ON)
+if(ZSM_ENABLE_LTO AND CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT ZSM_IPO_OK OUTPUT ZSM_IPO_ERR LANGUAGES C CXX)
+    if(ZSM_IPO_OK)
+        message(STATUS "ZSM: LTO enabled for Release")
+        set(ZSM_IPO_ON TRUE)
+    else()
+        message(STATUS "ZSM: LTO unavailable (${ZSM_IPO_ERR})")
+    endif()
+else()
+    set(ZSM_IPO_ON FALSE)
+endif()
+if(ZSM_IPO_ON)
+    set_property(TARGET zsm_game PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+endif()
+
 if(MINGW)
-    target_compile_options(zsm_game PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(zsm_game PRIVATE -Wall -Wextra -Wpedantic
+        $<$<CONFIG:Release>:-ffunction-sections -fdata-sections>)
 endif()
 
 # ---------------- 游戏可执行文件 ----------------
 add_executable(zhongshengzhimen src/main.cpp)
 target_link_libraries(zhongshengzhimen PRIVATE zsm_game)
+if(ZSM_IPO_ON)
+    set_property(TARGET zhongshengzhimen PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+endif()
 if(MINGW)
     target_compile_options(zhongshengzhimen PRIVATE -Wall -Wextra -Wpedantic)
     # M7-4：静态链接 MinGW 运行时，发布包不依赖 libstdc++ / libgcc DLL
-    target_link_options(zhongshengzhimen PRIVATE -static -static-libgcc -static-libstdc++)
+    # M8：Release 启用 --gc-sections 丢弃未引用段，-s 在链接时 strip 符号/调试信息
+    target_link_options(zhongshengzhimen PRIVATE -static -static-libgcc -static-libstdc++
+        $<$<CONFIG:Release>:-Wl,--gc-sections -s>)
 endif()
 
 # 构建后复制资源到 exe 同级目录，保证 build/bin 自包含

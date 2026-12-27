@@ -1,10 +1,16 @@
 #include "entity/Enemy.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdio>
+#include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "core/Assets.h"
 #include "core/Fonts.h"
 #include "entity/Player.h"
 #include "world/Collision.h"
@@ -239,15 +245,172 @@ void DrawHumanoid(Vector2 p, Vector2 f, Vector2 r, float faceAng, float swing, b
 
 }  // namespace
 
+// ---- M8：敌人数值表 JSON 化（assets/data/enemies.json，失败回退内置 kDefs） ----
+namespace {
+
+struct DefStore {
+    bool ready = false;
+    bool fromJson = false;
+    std::vector<EnemyDef> builtin;
+    std::vector<EnemyDef> active;
+    std::vector<std::unique_ptr<std::string>> owned;  // kindId / name 字符串保活（地址稳定）
+};
+
+bool KindFromKindId(std::string_view id, EnemyKind& out) {
+    static constexpr std::pair<std::string_view, EnemyKind> kIds[] = {
+        {"imp", EnemyKind::Imp},         {"bandit", EnemyKind::Bandit},       {"wolf", EnemyKind::Wolf},
+        {"guard", EnemyKind::Guard},     {"wanderer", EnemyKind::Wanderer},   {"chilian", EnemyKind::RedChilian},
+        {"guizhen", EnemyKind::RedGuizhen}, {"rabbit", EnemyKind::Rabbit},    {"deer", EnemyKind::Deer},
+        {"boar", EnemyKind::Boar},       {"ruinguard", EnemyKind::RuinGuard}, {"chixiao", EnemyKind::Chixiao},
+        {"mobai", EnemyKind::Mobai},     {"qinglan", EnemyKind::Qinglan},     {"juntian", EnemyKind::Juntian},
+        {"patrol", EnemyKind::RiftPatrol},
+    };
+    for (const auto& [name, kind] : kIds) {
+        if (name == id) {
+            out = kind;
+            return true;
+        }
+    }
+    return false;
+}
+
+const nlohmann::json& Req(const nlohmann::json& o, const char* key) {
+    if (!o.is_object()) throw std::runtime_error("enemy entry is not an object");
+    const auto it = o.find(key);
+    if (it == o.end()) throw std::runtime_error(std::string("missing field: ") + key);
+    return *it;
+}
+
+float ReqF(const nlohmann::json& o, const char* key) {
+    const nlohmann::json& v = Req(o, key);
+    if (!v.is_number()) throw std::runtime_error(std::string("not a number: ") + key);
+    return v.get<float>();
+}
+
+int ReqI(const nlohmann::json& o, const char* key) {
+    const nlohmann::json& v = Req(o, key);
+    if (!v.is_number()) throw std::runtime_error(std::string("not a number: ") + key);
+    return v.get<int>();
+}
+
+bool ReqB(const nlohmann::json& o, const char* key) {
+    const nlohmann::json& v = Req(o, key);
+    if (!v.is_boolean()) throw std::runtime_error(std::string("not a bool: ") + key);
+    return v.get<bool>();
+}
+
+// 尝试从 JSON 构建完整数值表；任何字段缺失 / 非法都抛异常，由调用方回退内置表
+bool BuildFromJson(const nlohmann::json& doc, DefStore& store) {
+    if (!doc.is_object()) return false;
+    const auto it = doc.find("enemies");
+    if (it == doc.end() || !it->is_array()) return false;
+    std::vector<EnemyDef> defs;
+    std::vector<std::unique_ptr<std::string>> owned;
+    unsigned seenKinds = 0;
+    for (const nlohmann::json& e : *it) {
+        if (!e.is_object()) return false;
+        const std::string& id = Req(e, "id").get_ref<const std::string&>();
+        EnemyKind kind = EnemyKind::Imp;
+        if (!KindFromKindId(id, kind)) return false;
+        const std::string& name = Req(e, "name").get_ref<const std::string&>();
+        const std::string& raceS = Req(e, "race").get_ref<const std::string&>();
+        const std::string& hostS = Req(e, "hostility").get_ref<const std::string&>();
+        Race race = Race::Demon;
+        if (raceS == "demon") race = Race::Demon;
+        else if (raceS == "human") race = Race::Human;
+        else if (raceS == "beast") race = Race::Beast;
+        else return false;
+        Hostility host = Hostility::Always;
+        if (hostS == "always") host = Hostility::Always;
+        else if (hostS == "neutral") host = Hostility::Neutral;
+        else if (hostS == "only_red") host = Hostility::OnlyRed;
+        else return false;
+
+        const nlohmann::json& st = Req(e, "stats");
+        Stats stats{ReqF(st, "hp"),     ReqF(st, "atk"),     ReqF(st, "def"),
+                    ReqF(st, "speed"),  ReqF(st, "crit"),    ReqF(st, "crit_mult")};
+
+        owned.push_back(std::make_unique<std::string>(id));
+        const char* kindIdPtr = owned.back()->c_str();
+        owned.push_back(std::make_unique<std::string>(name));
+        const std::string& nameRef = *owned.back();
+
+        EnemyDef d{};
+        d.kind = kind;
+        d.kindId = kindIdPtr;
+        d.name = nameRef;
+        d.race = race;
+        d.hostility = host;
+        d.redName = ReqB(e, "red_name");
+        d.playerLike = ReqB(e, "player_like");
+        d.level = ReqI(e, "level");
+        d.stats = stats;
+        d.radius = ReqF(e, "radius");
+        d.aggroRange = ReqF(e, "aggro");
+        d.leashRange = ReqF(e, "leash");
+        d.attackTrigger = ReqF(e, "trigger");
+        d.attackRange = ReqF(e, "range");
+        d.attackArcDeg = ReqF(e, "arc");
+        d.attackMult = ReqF(e, "mult");
+        d.attackHitTime = ReqF(e, "hit_time");
+        d.attackDuration = ReqF(e, "duration");
+        d.attackCooldown = ReqF(e, "cooldown");
+        d.attackKnockback = ReqF(e, "knock");
+        d.patrolSpeedScale = ReqF(e, "patrol_scale");
+        d.xpPool = ReqI(e, "xp_pool");
+        d.spiritMin = ReqI(e, "spirit_min");
+        d.spiritMax = ReqI(e, "spirit_max");
+        d.perWolfHp = ReqF(e, "per_wolf_hp");
+        d.skittish = ReqB(e, "skittish");
+        seenKinds |= 1u << static_cast<unsigned>(kind);
+        defs.push_back(d);
+    }
+    // 必须覆盖全部 16 种（避免某条缺失时静默回落到 Imp）
+    if (defs.size() < 16 || seenKinds != 0xFFFFu) return false;
+    store.active = std::move(defs);
+    store.owned = std::move(owned);
+    return true;
+}
+
+DefStore& Defs() {
+    static DefStore store;
+    if (store.ready) return store;
+    store.ready = true;
+    store.builtin.assign(std::begin(kDefs), std::end(kDefs));
+    store.active = store.builtin;
+    const nlohmann::json* doc = Assets::Instance().LoadJson("data/enemies", "data/enemies.json");
+    if (doc != nullptr) {
+        try {
+            DefStore tmp;
+            if (BuildFromJson(*doc, tmp)) {
+                store.active = std::move(tmp.active);
+                store.owned = std::move(tmp.owned);
+                store.fromJson = true;
+                std::printf("[enemies] loaded %zu defs from data/enemies.json\n", store.active.size());
+                return store;
+            }
+            std::fprintf(stderr, "[enemies] data/enemies.json invalid, using builtin table\n");
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "[enemies] data/enemies.json error (%s), using builtin table\n", e.what());
+        }
+    }
+    return store;
+}
+
+}  // namespace
+
+bool EnemyDefsFromJson() { return Defs().fromJson; }
+
 const EnemyDef* EnemyDefByKind(EnemyKind kind) {
-    for (const EnemyDef& d : kDefs) {
+    const std::vector<EnemyDef>& defs = Defs().active;
+    for (const EnemyDef& d : defs) {
         if (d.kind == kind) return &d;
     }
-    return &kDefs[0];
+    return &defs[0];
 }
 
 bool EnemyKindFromId(std::string_view id, EnemyKind& out) {
-    for (const EnemyDef& d : kDefs) {
+    for (const EnemyDef& d : Defs().active) {
         if (id == d.kindId) {
             out = d.kind;
             return true;
@@ -715,7 +878,7 @@ void Enemy::TakeDot(int damage) {
     }
 }
 
-void Enemy::Draw() const {
+void Enemy::Draw(bool showLevel) const {
     const float flash = std::clamp(hit_flash() / 0.12f, 0.0f, 1.0f);
     const bool dead = state_ == EnemyState::Dead;
     Vector2 p = pos_;
@@ -1003,10 +1166,10 @@ void Enemy::Draw() const {
         DrawRectangleRec(Rectangle{bx, by, bw * hp_bar_ratio(), bh}, Alpha({236, 96, 84, 255}, alpha));
     }
 
-    // 名字 + 等级（红名玩家名字为红色）+ 仇恨提示
+    // 名字 + 等级（M8：仅有「等级之眼」时可见等级；红名玩家名字为红色）+ 仇恨提示
     if (alpha > 0.05f) {
         const Font ui = Fonts::Instance().ui();
-        const std::string label = name_ + " Lv" + std::to_string(level_);
+        const std::string label = showLevel ? (name_ + " Lv" + std::to_string(level_)) : name_;
         const float w = MeasureTextF(ui, label, 14.0f, 0.5f);
         const Color nameCol = def_->redName ? kRedName : kIvory;
         DrawTextF(ui, label, p.x - w * 0.5f, p.y - 35.0f, 14.0f, 0.5f, Alpha(nameCol, 0.80f * alpha));

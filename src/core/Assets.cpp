@@ -25,6 +25,7 @@ bool Assets::Init(std::span<const std::string_view> uiTexts,
 }
 
 void Assets::Shutdown() {
+    StopBgm();
     for (auto& [id, sound] : sounds_) {
         (void)id;
         if (sound.frameCount > 0) UnloadSound(sound);
@@ -165,56 +166,72 @@ void Assets::PlaySfx(std::string_view id, float volume) {
 }
 
 // ---------------------------------------------------------------------------
-// M6：BGM（WAV 读入内存后作为 Sound 播放；播完在 UpdateBgm 里重播实现循环）
+// M8：BGM（流式 Music：OGG 文件整包读入内存缓冲后由 raudio 流式解码，Music::looping 循环）
 // ---------------------------------------------------------------------------
 
 void Assets::PlayBgm(const std::string& id, const std::string& relPath) {
     if (bgmId_ == id && bgm_playing()) return;  // 同一曲目继续播，不重头开始
     if (!bgmId_.empty()) StopBgm();
-    bgmId_ = id;
-    Sound sound = LoadSound("bgm." + id, relPath);
-    if (sound.frameCount == 0) {
-        bgmId_.clear();
+    if (!audio_ready_) {
+        if (audio_failed_) return;
+        InitAudioDevice();
+        audio_ready_ = IsAudioDeviceReady();
+        if (!audio_ready_) {
+            audio_failed_ = true;
+            std::fprintf(stderr, "[assets] audio device unavailable, bgm %s skipped\n", relPath.c_str());
+            return;
+        }
+    }
+    std::vector<unsigned char> bytes;
+    if (!ReadFileBytes(ResolveAsset(relPath), bytes)) {
+        std::fprintf(stderr, "[assets] cannot read bgm %s\n", relPath.c_str());
         return;
     }
-    if (!IsAudioDeviceReady()) return;
-    SetSoundVolume(sound, std::clamp(bgmMaster_, 0.0f, 1.0f));
-    PlaySound(sound);
+    const char* ext = std::strrchr(relPath.c_str(), '.');
+    bgmBytes_ = std::move(bytes);
+    Music music = LoadMusicStreamFromMemory(ext != nullptr ? ext : ".ogg", bgmBytes_.data(),
+                                            static_cast<int>(bgmBytes_.size()));
+    if (music.ctxData == nullptr || music.frameCount == 0) {
+        if (music.ctxData != nullptr) UnloadMusicStream(music);
+        bgmBytes_.clear();
+        return;
+    }
+    music.looping = true;
+    bgmMusic_ = music;
+    bgmLoaded_ = true;
+    bgmId_ = id;
+    SetMusicVolume(bgmMusic_, std::clamp(bgmMaster_, 0.0f, 1.0f));
+    PlayMusicStream(bgmMusic_);
     std::printf("[bgm] play %s\n", id.c_str());
 }
 
 void Assets::StopBgm() {
-    if (!bgmId_.empty()) {
-        if (sound_count() > 0) {
-            auto it = sounds_.find("bgm." + bgmId_);
-            if (it != sounds_.end() && it->second.frameCount > 0 && IsAudioDeviceReady()) StopSound(it->second);
-        }
-        bgmId_.clear();
+    if (bgmLoaded_) {
+        if (IsAudioDeviceReady()) StopMusicStream(bgmMusic_);
+        UnloadMusicStream(bgmMusic_);
+        bgmMusic_ = Music{};
+        bgmLoaded_ = false;
+        bgmBytes_.clear();
     }
+    bgmId_.clear();
 }
 
 void Assets::UpdateBgm() {
-    if (bgmId_.empty() || !IsAudioDeviceReady()) return;
-    auto it = sounds_.find("bgm." + bgmId_);
-    if (it == sounds_.end() || it->second.frameCount == 0) return;
-    if (!IsSoundPlaying(it->second)) {
-        SetSoundVolume(it->second, std::clamp(bgmMaster_, 0.0f, 1.0f));
-        PlaySound(it->second);
-    }
+    if (!bgmLoaded_ || !IsAudioDeviceReady()) return;
+    UpdateMusicStream(bgmMusic_);
+    // looping=true 时 UpdateMusicStream 会自行回绕；此处仅作设备异常后的兜底重启
+    if (!IsMusicStreamPlaying(bgmMusic_)) PlayMusicStream(bgmMusic_);
 }
 
 void Assets::SetBgmMaster(float v) {
     bgmMaster_ = std::clamp(v, 0.0f, 1.0f);
-    if (bgmId_.empty() || !IsAudioDeviceReady()) return;
-    auto it = sounds_.find("bgm." + bgmId_);
-    if (it != sounds_.end() && it->second.frameCount > 0) SetSoundVolume(it->second, bgmMaster_);
+    if (!bgmLoaded_ || !IsAudioDeviceReady()) return;
+    SetMusicVolume(bgmMusic_, bgmMaster_);
 }
 
 bool Assets::bgm_playing() const {
-    if (bgmId_.empty() || !IsAudioDeviceReady()) return false;
-    auto it = sounds_.find("bgm." + bgmId_);
-    if (it == sounds_.end() || it->second.frameCount == 0) return false;
-    return IsSoundPlaying(it->second);
+    if (!bgmLoaded_ || bgmId_.empty() || !IsAudioDeviceReady()) return false;
+    return IsMusicStreamPlaying(bgmMusic_);
 }
 
 }  // namespace zszm

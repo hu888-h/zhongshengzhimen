@@ -65,7 +65,58 @@ void DrawDecor(int id, float x, float y, int tx, int ty) {
 
 }  // namespace
 
+TileMap::~TileMap() { ReleaseLayerCache(); }
+
+void TileMap::ReleaseLayerCache() const {
+    if (layerTex_.id != 0) {
+        UnloadRenderTexture(layerTex_);
+        layerTex_ = RenderTexture2D{};
+    }
+    layerTexTilesetId_ = 0;
+    layerTexW_ = 0;
+    layerTexH_ = 0;
+}
+
+void TileMap::EnsureLayerCache(Texture2D tileset) const {
+    if (!IsLoaded() || tileset.id == 0) return;
+    const int w = width_ * tile_size_;
+    const int h = height_ * tile_size_;
+    if (layerTex_.id != 0 && layerTexTilesetId_ == tileset.id && layerTexW_ == w && layerTexH_ == h) return;
+    ReleaseLayerCache();
+    if (w <= 0 || h <= 0) return;
+
+    RenderTexture2D rt = LoadRenderTexture(w, h);
+    if (rt.id == 0) return;  // 无 GPU 上下文 / 显存不足：回退逐格绘制
+    BeginTextureMode(rt);
+    ClearBackground(BLANK);
+    const float ts = static_cast<float>(tile_size_);
+    const float srcTs = static_cast<float>(kTileSize);
+    const int tileCount = static_cast<int>(TileId::Count);
+    for (int ty = 0; ty < height_; ++ty) {
+        for (int tx = 0; tx < width_; ++tx) {
+            const int g = GroundAt(tx, ty);
+            if (g < 0 || g >= tileCount) continue;
+            const Rectangle src{static_cast<float>(g % kTilesetColumns) * srcTs,
+                                static_cast<float>(g / kTilesetColumns) * srcTs, srcTs, srcTs};
+            DrawTextureRec(tileset, src, Vector2{static_cast<float>(tx) * ts, static_cast<float>(ty) * ts}, WHITE);
+        }
+    }
+    for (int ty = 0; ty < height_; ++ty) {
+        for (int tx = 0; tx < width_; ++tx) {
+            const int d = DecorAt(tx, ty);
+            if (d > 0) DrawDecor(d, static_cast<float>(tx) * ts, static_cast<float>(ty) * ts, tx, ty);
+        }
+    }
+    EndTextureMode();
+    SetTextureFilter(rt.texture, TEXTURE_FILTER_POINT);
+    layerTex_ = rt;
+    layerTexTilesetId_ = tileset.id;
+    layerTexW_ = w;
+    layerTexH_ = h;
+}
+
 bool TileMap::Load(std::string_view assetId, std::string_view relPath) {
+    ReleaseLayerCache();
     const nlohmann::json* doc = Assets::Instance().LoadJson(std::string(assetId), std::string(relPath));
     if (doc == nullptr || !doc->is_object()) return false;
 
@@ -245,6 +296,12 @@ void TileMap::VisibleRange(const Camera2D& camera, Vector2 viewSize, int& tx0, i
 
 void TileMap::Draw(Texture2D tileset, const Camera2D& camera, Vector2 viewSize) const {
     if (!IsLoaded() || tileset.id == 0) return;
+    // M8：预渲染缓存可用时整图 1 次贴图（GPU 裁剪到视口），避免每帧上千次 DrawTextureRec + decor 打断合批
+    if (layerTex_.id != 0 && layerTexTilesetId_ == tileset.id && layerTexW_ > 0 && layerTexH_ > 0) {
+        const Rectangle src{0.0f, 0.0f, static_cast<float>(layerTexW_), -static_cast<float>(layerTexH_)};
+        DrawTextureRec(layerTex_.texture, src, Vector2{0.0f, 0.0f}, WHITE);
+        return;
+    }
     int tx0 = 0;
     int ty0 = 0;
     int tx1 = 0;

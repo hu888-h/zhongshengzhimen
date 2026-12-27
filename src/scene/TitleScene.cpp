@@ -199,6 +199,23 @@ void DrawCat(float cx, float groundY, float s, float t) {
     }
 }
 
+// M8：标题小黑立绘（assets/art/title_xiaohei.png 透明底 640×640；缺失时回退程序化 DrawCat 剪影）
+// 立绘含角色 + 右上灵力光球；脚底对齐 groundY，随呼吸上下轻浮并叠加落地投影与背光
+void DrawXiaoheiArt(const Texture2D& tex, float cx, float groundY, float t, float alpha) {
+    if (alpha <= 0.01f || tex.id == 0) return;
+    const float s = 400.0f;
+    const float bob = std::sin(t * 1.55f) * 3.2f;
+    const Vector2 pos{cx, groundY + bob};
+    // 落地投影（不随呼吸移动）
+    DrawEllipse(cx, groundY + 4.0f, 80.0f, 13.0f, Color{0, 0, 0, static_cast<unsigned char>(100.0f * alpha)});
+    // 背后柔光：光门反射的灵力青绿，让黑色剪影从夜景中分离出来
+    DrawCircleGradient(static_cast<int>(cx + 14.0f), static_cast<int>(groundY - 132.0f), 200.0f,
+                       Alpha(kAccent, 0.085f * alpha), Alpha(kAccent, 0.0f));
+    const Rectangle src{0.0f, 0.0f, static_cast<float>(tex.width), static_cast<float>(tex.height)};
+    DrawTexturePro(tex, src, Rectangle{pos.x, pos.y, s, s}, Vector2{s * 0.5f, s * 0.9f}, 0.0f,
+                   Alpha(WHITE, alpha));
+}
+
 // 左侧文字区：标签、主标题、副标题、引言
 void DrawTitleBlock(float alpha) {
     if (alpha <= 0.0f) return;
@@ -252,7 +269,7 @@ void TitleScene::OnEnter(Game& game) {
     // 回到标题 = 放弃死亡继承，下一次进入世界为新游戏
     world_respawn::Clear();
     // M6：标题 BGM（与云栖镇同曲；读取失败时静默跳过）
-    Assets::Instance().PlayBgm("town", "bgm/town.wav");
+    Assets::Instance().PlayBgm("town", "bgm/town.ogg");
 
     motes_.clear();
     std::mt19937 rng(20211217u);
@@ -323,11 +340,17 @@ void TitleScene::Draw(const Game& game) {
     DrawRidge(540.0f, 30.0f, 0.0058f, 0.3f, 720.0f, kRidgeMid);
     DrawGate(kGateX, kGateBaseY, t_);
     DrawRidge(648.0f, 16.0f, 0.0048f, 2.2f, 720.0f, kRidgeNear);
-    DrawCat(766.0f, 646.0f, 1.0f, t_);
-    DrawMotes();
-
     const float intro = Clamp01(t_ / 0.9f);
     const float eased = 1.0f - std::pow(1.0f - intro, 3.0f);
+    // M8：优先使用小黑立绘，缺失时回退程序化剪影
+    const Texture2D xiaohei = Assets::Instance().LoadTexture("art.title_xiaohei", "art/title_xiaohei.png");
+    if (xiaohei.id != 0) {
+        DrawXiaoheiArt(xiaohei, 766.0f, 650.0f, t_, eased);
+    } else {
+        DrawCat(766.0f, 646.0f, 1.0f, t_);
+    }
+    DrawMotes();
+
     DrawTitleBlock(eased);
     DrawMenu(eased);
 }

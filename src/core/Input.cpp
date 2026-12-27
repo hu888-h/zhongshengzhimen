@@ -1,6 +1,7 @@
 #include "core/Input.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <string>
 
@@ -9,6 +10,68 @@ namespace zszm {
 namespace {
 
 int ActionIndex(Action action) { return static_cast<int>(action); }
+
+constexpr int kMaxPads = 4;
+constexpr float kPadDeadzone = 0.28f;
+
+int ActivePad() {
+    for (int i = 0; i < kMaxPads; ++i) {
+        if (IsGamepadAvailable(i)) return i;
+    }
+    return -1;
+}
+
+struct PadButtonBinding {
+    Action action;
+    int button;
+};
+
+// M8：手柄按键映射（与键位重绑定互不影响；手柄始终使用默认布局）
+constexpr PadButtonBinding kPadButtons[] = {
+    {Action::MoveUp, GAMEPAD_BUTTON_LEFT_FACE_UP},
+    {Action::MoveDown, GAMEPAD_BUTTON_LEFT_FACE_DOWN},
+    {Action::MoveLeft, GAMEPAD_BUTTON_LEFT_FACE_LEFT},
+    {Action::MoveRight, GAMEPAD_BUTTON_LEFT_FACE_RIGHT},
+    {Action::Attack, GAMEPAD_BUTTON_RIGHT_FACE_LEFT},         // X
+    {Action::Dodge, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT},         // B
+    {Action::Teleport, GAMEPAD_BUTTON_RIGHT_FACE_UP},         // Y
+    {Action::Confirm, GAMEPAD_BUTTON_RIGHT_FACE_DOWN},        // A
+    {Action::Interact, GAMEPAD_BUTTON_RIGHT_FACE_DOWN},       // A（对话 / 调查）
+    {Action::Domain, GAMEPAD_BUTTON_RIGHT_TRIGGER_1},         // RB
+    {Action::TeamCommand, GAMEPAD_BUTTON_LEFT_TRIGGER_1},     // LB
+    {Action::UseHeal, GAMEPAD_BUTTON_RIGHT_TRIGGER_2},        // RT
+    {Action::UseMp, GAMEPAD_BUTTON_LEFT_TRIGGER_2},           // LT
+    {Action::QuestPanel, GAMEPAD_BUTTON_MIDDLE_LEFT},         // Select / Back
+    {Action::Pause, GAMEPAD_BUTTON_MIDDLE_RIGHT},             // Start
+};
+
+bool PadDown(Action action, int pad) {
+    if (pad < 0) return false;
+    if (action == Action::MoveUp && GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_Y) < -kPadDeadzone) return true;
+    if (action == Action::MoveDown && GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_Y) > kPadDeadzone) return true;
+    if (action == Action::MoveLeft && GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_X) < -kPadDeadzone) return true;
+    if (action == Action::MoveRight && GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_X) > kPadDeadzone) return true;
+    for (const PadButtonBinding& b : kPadButtons) {
+        if (b.action == action && IsGamepadButtonDown(pad, b.button)) return true;
+    }
+    return false;
+}
+
+bool PadPressed(Action action, int pad) {
+    if (pad < 0) return false;
+    for (const PadButtonBinding& b : kPadButtons) {
+        if (b.action == action && IsGamepadButtonPressed(pad, b.button)) return true;
+    }
+    return false;
+}
+
+bool PadReleased(Action action, int pad) {
+    if (pad < 0) return false;
+    for (const PadButtonBinding& b : kPadButtons) {
+        if (b.action == action && IsGamepadButtonReleased(pad, b.button)) return true;
+    }
+    return false;
+}
 
 bool IsMouseKey(int key) { return key < kMouseKeyBase && key >= kMouseKeyBase - 16; }
 
@@ -106,13 +169,14 @@ bool InputMap::RealDown(Action action) const {
     for (int k : bindings_[static_cast<size_t>(ActionIndex(action))]) {
         if (RawDown(k)) return true;
     }
-    return false;
+    return PadDown(action, ActivePad());
 }
 
 bool InputMap::RealPressed(Action action) const {
     for (int k : bindings_[static_cast<size_t>(ActionIndex(action))]) {
         if (RawPressed(k)) return true;
     }
+    if (PadPressed(action, ActivePad())) return true;
     // 确认键的额外兼容：小键盘 Enter 与鼠标左键
     if (action == Action::Confirm) {
         if (IsKeyPressed(KEY_KP_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return true;
@@ -124,7 +188,7 @@ bool InputMap::RealReleased(Action action) const {
     for (int k : bindings_[static_cast<size_t>(ActionIndex(action))]) {
         if (RawReleased(k)) return true;
     }
-    return false;
+    return PadReleased(action, ActivePad());
 }
 
 bool InputMap::Down(Action action) const {
@@ -150,9 +214,18 @@ bool InputMap::Released(Action action) const {
 Vector2 InputMap::MoveAxis() const {
     float x = (Down(Action::MoveRight) ? 1.0f : 0.0f) - (Down(Action::MoveLeft) ? 1.0f : 0.0f);
     float y = (Down(Action::MoveDown) ? 1.0f : 0.0f) - (Down(Action::MoveUp) ? 1.0f : 0.0f);
-    if (x != 0.0f && y != 0.0f) {
-        x *= 0.70710678f;
-        y *= 0.70710678f;
+    // M8：左摇杆模拟量（键盘 / 十字键 / 摇杆叠加后归一化，长度 ≤ 1）
+    const int pad = ActivePad();
+    if (pad >= 0) {
+        const float lx = GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_X);
+        const float ly = GetGamepadAxisMovement(pad, GAMEPAD_AXIS_LEFT_Y);
+        if (std::fabs(lx) > kPadDeadzone) x += lx;
+        if (std::fabs(ly) > kPadDeadzone) y += ly;
+    }
+    const float len = std::sqrt(x * x + y * y);
+    if (len > 1.0f) {
+        x /= len;
+        y /= len;
     }
     return Vector2{x, y};
 }
@@ -283,6 +356,20 @@ bool ParseInputScript(std::string_view script, std::vector<InputScriptEvent>& ou
 // ---------------------------------------------------------------------------
 // M6：按键显示名 / 键位设置用名称
 // ---------------------------------------------------------------------------
+
+int ConnectedGamepads() {
+    int count = 0;
+    for (int i = 0; i < kMaxPads; ++i) {
+        if (IsGamepadAvailable(i)) ++count;
+    }
+    return count;
+}
+
+std::string GamepadDisplayName(int index) {
+    if (index < 0 || index >= kMaxPads || !IsGamepadAvailable(index)) return std::string();
+    const char* name = GetGamepadName(index);
+    return (name != nullptr && name[0] != '\0') ? std::string(name) : std::string("Gamepad");
+}
 
 std::string KeyDisplayName(int key) {
     if (key == kKeyNone) return "未绑定";

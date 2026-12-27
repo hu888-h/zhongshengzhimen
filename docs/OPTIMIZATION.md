@@ -4,6 +4,26 @@
 > 仓库：<https://github.com/hu888-h/zhongshengzhimen>
 > 方法：在 GitHub 检索并阅读了 raylib 官方模板、raylib-extras 示例、若干开源 raylib 2D RPG / 引擎仓库，以及 raylib 官方 cheatsheet、CMake / fonttools 官方文档与社区实践文章；再对照本仓库源码、资源与构建配置，逐条给出可落地的优化点。所有外部资料链接见文末「参考来源」。
 
+## 0. 落地状态（M8，v0.9.0，2026-12-27）
+
+> 本节记录调研建议在 M8 的落地情况；下方第 1–4 节保留 v0.8.0 调研原文（含当时实测数字）作为对照。
+
+| 条目 | 状态 | 落地内容 / 备注 |
+|---|---|---|
+| P0-4 小地图 / 地图层缓存 | ✅ 已落地 | `TileMap::EnsureLayerCache` + `WorldScene::EnsureMinimapCache`（Update 开头烘焙，Draw 每帧 1 次贴图，失败回退逐格），见 DESIGN §9.15 |
+| P1-1 BGM 流式 `Music` + OGG | ✅ 已落地 | `tools/convert_bgm_ogg.py`；`assets/bgm/*.ogg` 合计 269KB（原 WAV 2.9MB）；`Assets` 改 `LoadMusicStreamFromMemory` + 每帧 `UpdateMusicStream` |
+| P1-2 CMakePresets + LTO + strip | ✅ 已落地 | `CMakePresets.json`（release / debug / debug-asan / ci）；Release LTO + `-ffunction-sections -fdata-sections` + `-Wl,--gc-sections -s`；exe 3.66MB |
+| P2-1 拆分 WorldScene | ✅ 已落地 | 拆为 `WorldScene.cpp` / `WorldSceneHud.cpp` / `WorldSceneM5.cpp` / `WorldSceneM5Draw.cpp` |
+| P2-2 数据驱动数值表 | ✅ 已落地 | `assets/data/enemies.json`（16 条）+ 校验 + 内置回退；`tools/balance_report.py` 改读 JSON；单测 `TestEnemyDefsJson` |
+| P2-3 渲染与体验细节 | 🟨 部分落地 | 已做 Xbox 手柄支持（`Input.cpp` 默认映射 + 摇杆模拟量 + 启动日志）与标题小黑立绘（`assets/art/title_xiaohei.png`）；UI 图集化 / 音频热插拔未做 |
+| 设定功能新增 | ✅ 已落地 | 「等级之眼」：`Enemy::Draw(showLevel)` 仅在 `Inventory::has_eye()` 时名牌显示等级 |
+| P0-1 字体子集化 | ⬜ 未做 | 原建议保留（需 `fonttools`，当前 WSL 环境未安装） |
+| P0-2 精简 `raylib/examples` | ⬜ 未做 | 原建议保留 |
+| P0-3 GitHub Actions CI | ⬜ 未做 | `ci` 预设已备好，workflow 待写 |
+| P1-3 冒烟纳入 CTest / P1-4 静态分析 / P1-5 存档 `.bak` / P1-6 LICENSE·图标·Release | ⬜ 未做 | 原建议保留 |
+
+---
+
 ## 1. 结论速览（按性价比排序）
 
 | 优先级 | 优化点 | 现状（实测） | 预期收益 | 风险 / 改动面 |

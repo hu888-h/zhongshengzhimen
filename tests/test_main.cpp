@@ -628,6 +628,43 @@ void TestSaveSystem() {
     CHECK_EQ(NowTimestamp().size(), static_cast<std::size_t>(16));
 }
 
+// M8：敌人数值表 JSON 化 —— 运行时从 assets/data/enemies.json 加载，字段与设计值一致
+void TestEnemyDefsJson() {
+    std::printf("[test] EnemyDefsJson\n");
+    CHECK(EnemyDefsFromJson());
+    EnemyKind k = EnemyKind::Imp;
+    CHECK(EnemyKindFromId("boar", k));
+    CHECK(k == EnemyKind::Boar);
+    const EnemyDef& boar = *EnemyDefByKind(EnemyKind::Boar);
+    CHECK_EQ(boar.kindId, std::string("boar"));
+    CHECK_EQ(boar.name, std::string("野猪"));
+    CHECK_EQ(boar.level, 3);
+    CHECK(boar.stats.maxHp == 95.0f);
+    CHECK(boar.stats.atk == 12.0f);
+    CHECK_EQ(boar.xpPool, 230);
+    CHECK(boar.race == Race::Beast);
+    CHECK(boar.hostility == Hostility::Always);
+
+    const EnemyDef& wolf = *EnemyDefByKind(EnemyKind::Wolf);
+    CHECK(wolf.perWolfHp == 60.0f);
+    CHECK(wolf.race == Race::Beast);
+    const EnemyDef& guard = *EnemyDefByKind(EnemyKind::Guard);
+    CHECK(guard.hostility == Hostility::OnlyRed);
+    const EnemyDef& rabbit = *EnemyDefByKind(EnemyKind::Rabbit);
+    CHECK(rabbit.skittish);
+    CHECK(rabbit.hostility == Hostility::Neutral);
+    const EnemyDef& chilian = *EnemyDefByKind(EnemyKind::RedChilian);
+    CHECK(chilian.redName);
+    CHECK(chilian.playerLike);
+    CHECK(chilian.race == Race::Human);
+    const EnemyDef& juntian = *EnemyDefByKind(EnemyKind::Juntian);
+    CHECK_EQ(juntian.level, 15);
+    CHECK(juntian.stats.maxHp == 900.0f);
+    CHECK_EQ(juntian.xpPool, 10570);
+    CHECK_EQ(EnemyKindFromId("patrol", k) && k == EnemyKind::RiftPatrol, true);
+    CHECK(!EnemyKindFromId("not_a_kind", k));
+}
+
 }  // namespace
 
 int main() {
@@ -639,6 +676,7 @@ int main() {
     TestOutOfCombatRegen();
     TestWolfPackPool();
     TestSaveSystem();
+    TestEnemyDefsJson();
     std::printf("=== %d checks, %d failed ===\n", g_checks, g_failed);
     if (g_failed == 0) std::printf("ALL TESTS PASSED\n");
     return g_failed == 0 ? 0 : 1;

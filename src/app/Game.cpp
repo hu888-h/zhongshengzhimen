@@ -10,6 +10,7 @@
 
 #include "core/Assets.h"
 #include "core/Config.h"
+#include "core/Input.h"
 #include "core/Settings.h"
 #include "scene/EndingScene.h"
 #include "scene/LoadScene.h"
@@ -96,6 +97,15 @@ int Game::Run() {
     assets.AdoptTexture("tileset.placeholder", BuildPlaceholderTileset());
     settings.ApplyAudio();
     if (!options_.smokeTest) settings.ApplyDisplay();
+    // M8：手柄检测日志（Xbox 布局默认映射见 Input.cpp；最多 4 个，取第一个已连接手柄生效）
+    {
+        const int pads = ConnectedGamepads();
+        if (pads > 0) {
+            std::printf("[input] gamepad=%d name=%s\n", pads, GamepadDisplayName(0).c_str());
+        } else {
+            std::printf("[input] gamepad=0 (keyboard+mouse)\n");
+        }
+    }
     // M6：界面音效（确认 / 移动 / 返回）提前加载，标题与菜单场景可直接播放
     for (const char* id : {"heal", "dodge", "teleport"}) {
         assets.LoadSound(std::string("sfx.") + id, std::string("sfx/") + id + ".wav");

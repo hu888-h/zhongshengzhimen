@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""《众生之门》M7-2 数值审计脚本（纯标准库）。
+"""《众生之门》数值审计脚本（纯标准库）。
 
-从 src/entity/Enemy.cpp 的 kDefs 与 assets/maps/*.json 的敌人分布生成 docs/BALANCE.md：
+M8：数据源改为 assets/data/enemies.json（敌人数值表 JSON 化）+ assets/maps/*.json 的敌人分布，生成 docs/BALANCE.md：
   python tools/balance_report.py            # 写入 docs/BALANCE.md
   python tools/balance_report.py --stdout   # 仅打印
 
@@ -11,16 +11,16 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ENEMY_CPP = ROOT / "src" / "entity" / "Enemy.cpp"
+ENEMIES_JSON = ROOT / "assets" / "data" / "enemies.json"
 MAPS_DIR = ROOT / "assets" / "maps"
 OUT_PATH = ROOT / "docs" / "BALANCE.md"
 MAP_IDS = ["town", "forest", "wolfplain", "ruins", "rift"]
 MAP_NAMES = {"town": "云栖镇", "forest": "灵森林", "wolfplain": "狼原", "ruins": "古遗迹", "rift": "裂隙台地"}
+KIND_NAMES = {"chilian": "RedChilian", "guizhen": "RedGuizhen", "ruinguard": "RuinGuard", "patrol": "RiftPatrol"}
 
 
 def need_xp(level: int) -> int:
@@ -42,42 +42,27 @@ def level_for_xp(pool: int, max_level: int = 20) -> int:
 
 
 def parse_enemies() -> list[dict]:
-    text = ENEMY_CPP.read_text(encoding="utf-8")
-    start = text.index("constexpr EnemyDef kDefs[] = {")
-    end = text.index("\n};", start)
-    body = text[start:end]
-    chunks = body.split("{EnemyKind::")[1:]
+    """读取 assets/data/enemies.json（运行时同一份数据，由 Enemy.cpp 加载）。"""
+    doc = json.loads(ENEMIES_JSON.read_text(encoding="utf-8"))
     out = []
-    for ch in chunks:
-        kind = ch.split(",", 1)[0].strip()
-        id_m = re.search(r'"([a-z_0-9]+)"', ch)
-        name_m = re.search(r"actor_text::(kEnemy\w+)", ch)
-        tail_m = re.search(r"Hostility::\w+,\s*(true|false),\s*(true|false),\s*(\d+),", ch)
-        stats_m = re.search(r"Stats\{([^}]*)\}", ch)
-        # 数值顺序：radius, aggro, leash, trigger, range, arc, mult, hitTime, duration, cooldown, knock, patrolScale
-        floats = re.findall(r"(\d+(?:\.\d+)?)f", ch.replace(stats_m.group(0), "") if stats_m else ch)
-        hit_time = floats[7] if len(floats) > 9 else "-"
-        duration = floats[8] if len(floats) > 9 else "-"
-        cooldown = floats[9] if len(floats) > 9 else "-"
-        xp_m = re.search(
-            r"/\*xpPool\*/\s*(\d+),\s*/\*spirit\*/\s*(\d+),\s*(\d+),\s*(?:/\*perWolfHp\*/\s*)?([\d.]+)f", ch)
-        if not (id_m and stats_m and xp_m and tail_m):
-            raise SystemExit(f"无法解析 EnemyDef: {kind}")
-        stats = [float(x.strip().rstrip("f")) for x in stats_m.group(1).split(",")]
+    for e in doc["enemies"]:
+        st = e["stats"]
+        kind = KIND_NAMES.get(e["id"], e["id"].capitalize())
         rec = {
             "kind": kind,
-            "id": id_m.group(1),
-            "name_key": name_m.group(1) if name_m else "",
-            "player_like": tail_m.group(2) == "true",
-            "level": int(tail_m.group(3)),
-            "hp": stats[0], "atk": stats[1], "de": stats[2], "speed": stats[3], "crit": stats[4], "crit_mul": stats[5],
-            "xp_pool": int(xp_m.group(1)),
-            "spirit_min": int(xp_m.group(2)),
-            "spirit_max": int(xp_m.group(3)),
-            "per_wolf_hp": float(xp_m.group(4)),
-            "hit_time": hit_time,
-            "duration": duration,
-            "cooldown": cooldown,
+            "id": e["id"],
+            "name": e["name"],
+            "player_like": bool(e["player_like"]),
+            "level": int(e["level"]),
+            "hp": float(st["hp"]), "atk": float(st["atk"]), "de": float(st["def"]), "speed": float(st["speed"]),
+            "crit": float(st["crit"]), "crit_mul": float(st["crit_mult"]),
+            "xp_pool": int(e["xp_pool"]),
+            "spirit_min": int(e["spirit_min"]),
+            "spirit_max": int(e["spirit_max"]),
+            "per_wolf_hp": float(e["per_wolf_hp"]),
+            "hit_time": e["hit_time"],
+            "duration": e["duration"],
+            "cooldown": e["cooldown"],
         }
         rec["xp_demon"] = rec["xp_pool"] * 3 // 10
         rec["xp_human"] = rec["xp_demon"] * 11 // 10
@@ -107,9 +92,9 @@ def build_report() -> str:
 
     lines: list[str] = []
     add = lines.append
-    add("# 《众生之门》数值平衡审计（v0.8.0 · M7-2）")
+    add("# 《众生之门》数值平衡审计（v0.9.0 · M8）")
     add("")
-    add("> 由 `python tools/balance_report.py` 从 `src/entity/Enemy.cpp` 的 `kDefs` 与 `assets/maps/*.json` 自动生成，")
+    add("> 由 `python tools/balance_report.py` 从 `assets/data/enemies.json`（M8 数值表 JSON）与 `assets/maps/*.json` 自动生成，")
     add("> 数据源变化后重跑即可更新；本文件不修改游戏数值，只做对照。")
     add("")
 

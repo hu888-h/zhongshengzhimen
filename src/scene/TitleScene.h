@@ -22,7 +22,7 @@ inline constexpr std::string_view kMenuQuit = "退出游戏";
 inline constexpr std::string_view kPromptEnter = "按 Enter 或 空格 开始";
 inline constexpr std::string_view kPromptEsc = "Esc 退出";
 inline constexpr std::string_view kMenuHint = "W/S 选择 · Enter 确认 · Esc 退出";
-inline constexpr std::string_view kFooter = "v0.8.0 · M7 测试与发布";
+inline constexpr std::string_view kFooter = "v0.9.0 · M8 优化与扩展";
 
 inline constexpr std::string_view kTitleTexts[] = {kTitle};
 

@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -40,11 +41,11 @@ public:
     // 播放已加载音效（未加载 / 音频设备不可用时静默跳过）
     void PlaySfx(std::string_view id, float volume = 1.0f);
 
-    // ---- M6：BGM（内存 WAV 循环播放）+ 音量主控 ----
-    // 切歌：同一 id 正在播放则忽略；relPath 如 "bgm/town.wav"；音频不可用时静默跳过
+    // ---- M8：BGM（流式 Music，支持 OGG；从内存缓冲解码，避免中文路径 fopen 问题）+ 音量主控 ----
+    // 切歌：同一 id 正在播放则忽略；relPath 如 "bgm/town.ogg"；音频不可用时静默跳过
     void PlayBgm(const std::string& id, const std::string& relPath);
     void StopBgm();
-    void UpdateBgm();  // 每帧调用：当前曲目播完后自动重播（循环）
+    void UpdateBgm();  // 每帧调用：推进音频流（Music::looping 负责无缝循环）
     void SetSfxMaster(float v) { sfxMaster_ = v; }
     void SetBgmMaster(float v);
     float sfx_master() const { return sfxMaster_; }
@@ -65,6 +66,9 @@ private:
     std::unordered_map<std::string, Texture2D> textures_;
     std::unordered_map<std::string, std::unique_ptr<nlohmann::json>> jsons_;
     std::unordered_map<std::string, Sound> sounds_;
+    Music bgmMusic_{};
+    std::vector<unsigned char> bgmBytes_;  // LoadMusicStreamFromMemory 需要缓冲在播放期间保持有效
+    bool bgmLoaded_ = false;
     std::string bgmId_;
     float sfxMaster_ = 1.0f;
     float bgmMaster_ = 0.6f;

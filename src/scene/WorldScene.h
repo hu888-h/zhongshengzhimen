@@ -44,7 +44,7 @@ inline constexpr std::string_view kHintDodge = " 闪避 · ";
 inline constexpr std::string_view kHintMinimap = " 地图 · ";
 inline constexpr std::string_view kHintPause = " 暂停 · ";
 inline constexpr std::string_view kHintDebug = " 调试";
-inline constexpr std::string_view kStage = "v0.8.0 · M7 测试与发布";
+inline constexpr std::string_view kStage = "v0.9.0 · M8 优化与扩展";
 inline constexpr std::string_view kToastTeleportPrefix = "传送 → ";
 inline constexpr std::string_view kHudHpPrefix = "HP ";
 inline constexpr std::string_view kHudMpPrefix = "灵力 ";
@@ -298,6 +298,7 @@ inline constexpr std::string_view kUiTexts[] = {
 //           + 5 张世界地图 / 交互物 / 装备 / 对话 / 任务 / 主线 / 支线 / 终局 Boss / 结局（M5）
 class WorldScene final : public Scene {
 public:
+    ~WorldScene() override;
     void OnEnter(Game& game) override;
     void OnExit(Game& game) override;
     void Update(Game& game, float dt) override;
@@ -416,7 +417,10 @@ private:
     void DrawHud(const Game& game) const;
     void DrawPlayerStatus() const;
     void DrawAllyPanel() const;
-    void DrawMinimap() const;   // M6：左下小地图（Tab 开关）
+    // M8：小地图 / 地图层渲染缓存（在 Update 开头、BeginTextureMode 之外烘焙）
+    void EnsureRenderCaches();
+    void EnsureMinimapCache();
+    void DrawMinimap() const;   // M6：左下小地图（Tab 开关；M8 底图缓存 1 次贴图）
     void DrawTutorial() const;  // M6：新手引导气泡
     void DrawSkillBar() const;
     void DrawWolfPoolHud() const;
@@ -501,6 +505,12 @@ private:
     float tutorialTimer_ = 0.0f;
     Vector2 tutorialStartPos_{};
     Texture2D icons_{};            // M6：道具 / 技能图标图集（art.icons；未加载时为空）
+
+    // ---- M8：小地图底图缓存（RenderTexture，本地图专用） ----
+    mutable RenderTexture2D minimapTex_{};
+    mutable std::string minimapTexKey_;
+    mutable int minimapTexW_ = 0;
+    mutable int minimapTexH_ = 0;
 };
 
 }  // namespace zszm

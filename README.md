@@ -2,7 +2,7 @@
 
 把《罗小黑战记 · 众生之门篇》里的虚拟游戏《众生之门》做成 2D 俯视角动作冒险（Windows / C++20 / raylib 5.5）。
 
-当前阶段：**M7 测试与发布**（v0.8.0）—— 在 M6（主菜单 / 暂停 / 设置 / 3 槽位存读档 / 小地图 / 新手引导 / 动态键名 / BGM / 美术）之上完成收尾：`zsm_game` 静态库 + `zsm_tests` 单元测试（7 组 316 checks，CTest）、脱战回复 1.5% 最大生命与 `docs/BALANCE.md` 平衡报告、存档临时文件原子写入与损坏存档 / 设置恢复、`notified_packs` 序列化修复、`build.bat` 一键构建 + 测试 + 打包、静态链接 MinGW 运行时的发布包 `dist/zhongshengzhimen-v0.8.0-win64.zip`。**M0–M7 全部里程碑已完成**；仓库：`https://github.com/hu888-h/zhongshengzhimen`。
+当前阶段：**M8 优化与扩展**（v0.9.0）—— 在 M7（v0.8.0，全部里程碑）之上落地一轮功能与工程优化：BGM 改为流式 `Music` + OGG（体积 2.9MB → 269KB）、小地图与地图层 RenderTexture 缓存、拆分 4488 行 `WorldScene` 为四文件、敌人数值表 `assets/data/enemies.json`、新功能「等级之眼」显示敌人等级、Xbox 手柄支持、启动界面小黑立绘重做（`assets/art/title_xiaohei.png`）、`CMakePresets.json` + Release LTO / gc-sections / strip（exe 3.66MB）、单元测试 8 组 340 checks、发布包 `dist/zhongshengzhimen-v0.9.0-win64.zip`。仓库：`https://github.com/hu888-h/zhongshengzhimen`。
 
 ## 构建
 
@@ -12,18 +12,22 @@
 build.bat
 ```
 
-一键执行：configure → build → `ctest` 单元测试 → `python tools\package.py --check` 生成 `dist\zhongshengzhimen-v0.8.0-win64.zip`；加 `--no-test` 或 `--no-package` 可跳过对应步骤。
+一键执行：configure → build → `ctest` 单元测试 → `python tools\package.py --check` 生成 `dist\zhongshengzhimen-v0.9.0-win64.zip`；加 `--no-test` 或 `--no-package` 可跳过对应步骤。
 
-或手动：
+或手动（M8 起推荐 CMakePresets，release 预设与 `build.bat` 使用同一个 `build/` 目录，便于 `tools/package.py` 直接打包）：
 
 ```bat
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
+cmake --preset release
+cmake --build --preset release
+ctest --preset release
 python tools\package.py --check
+:: 其它预设：debug（build/debug，无 LTO）、debug-asan（WSL gcc/clang）、ci（build/ci）
+cmake --preset debug && cmake --build --preset debug && ctest --preset debug
 ```
 
-产物：`build\bin\zhongshengzhimen.exe`（同级 `assets\` 已自动复制，含美术、BGM、地图、字体与音效；首次存档 / 改设置后在 exe 同级生成 `saves\` 与 `settings.json`）、单元测试 `build\bin\zsm_tests.exe`、发布包 `dist\zhongshengzhimen-v0.8.0-win64.zip`（解压后 `zhongshengzhimen.exe` + `assets\` + `README.md`，MinGW 运行时已静态链接，不依赖 `libstdc++-6.dll` / `libgcc_s_seh-1.dll`，也不含 `saves\` / `settings.json` / 测试程序）。
+等价的手动命令：`cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`（默认 `ZSM_ENABLE_LTO=ON`，Release 下启用 LTO + `-Wl,--gc-sections -s`）。
+
+产物：`build\bin\zhongshengzhimen.exe`（同级 `assets\` 已自动复制，含美术、BGM、地图、字体与音效；首次存档 / 改设置后在 exe 同级生成 `saves\` 与 `settings.json`）、单元测试 `build\bin\zsm_tests.exe`、发布包 `dist\zhongshengzhimen-v0.9.0-win64.zip`（解压后 `zhongshengzhimen.exe` + `assets\` + `README.md`，MinGW 运行时已静态链接，不依赖 `libstdc++-6.dll` / `libgcc_s_seh-1.dll`，也不含 `saves\` / `settings.json` / 测试程序）。
 
 ## 运行
 
@@ -53,6 +57,7 @@ build\bin\zhongshengzhimen.exe --rebind Attack=K
 | 世界 · 交互（M5） | `E`：与 66px 内最近的 NPC / 商店 / 告示牌 / 宝箱 / 拾取物 / 灵鹿 / 存档点 / 传送阵 / 试炼石门 / 祭坛交互（头顶会显示「E 交互 …」提示；门口 22px 自动切换地图）；`R`：吃回春丹（+40% 最大生命）；`T`：吃聚灵丹（+50 灵力） |
 | 对话 / 商店（M5） | 对话：`E` / `Enter` / 空格 补全当前行 → 再按推进下一行；出现选项时 `W` / `S` 选择、`E` / `Enter` 确认。商店：`W` / `S` 选择货架、`Enter` 购买、`Esc` 离开。传送阵菜单：`W` / `S` 选目的地、`Enter` 传送、`Esc` 取消 |
 | 世界 · 其它 | `Esc`：暂停；`Tab`：显示 / 隐藏左下小地图（M6，写入 `settings.json`）；`F1`：调试模式（开启后可用 F2–F10 / F12 / P）；右上角操作提示与右下技能条会按当前键位设置动态显示键名（M6） |
+| 手柄（M8，Xbox 布局） | 左摇杆 / 十字键：移动（摇杆模拟量，死区 0.28）；`X`：攻击；`B`：闪避；`Y`：传送；`A`：确认 / 交互；`RB`：灵质领域；`LB`：队友指令；`RT` / `LT`：回春丹 / 聚灵丹；`Select`（Back）：显示 / 隐藏小地图；`Start`：暂停。最多 4 个手柄，取第一个已连接的手柄生效；启动日志 `[input] gamepad=N name=...`；手柄按键不参与键位重绑定（始终使用默认布局），菜单与对话同样可用十字键 + A 操作 |
 | 调试模式（F1） | `F2` 循环当前图出生点 · `F3` 震屏 · `F4` 当前图死亡结算 · `F5` 结局画面（EndingScene）· `F6` 受伤 30 · `F7` 经验 +100 · `F8` 切换种族（妖族 → 人族 → 兽族）· `F9` 切换红名（仅人族）· `F10` 队友倒地测试（三名队友立即倒地）· **`F12` 循环切换五张地图（town → forest → wolfplain → ruins → rift）** · **`P` 主干线剧情一段（DebugStory：逐段完成主线并触发围剿 / Boss）**（legacy `m1_test_field` 中 F12 / P 无效） |
 | 暂停（M6） | `W` / `S` 选择 4 项：继续游戏 / 设置 / 返回标题 / 退出游戏，`Enter` / 空格确认，`Esc` 继续；选「设置」在当前世界上叠加 `SettingsScene`，关闭后回到暂停菜单 |
 | 死亡结算（M3 / M5 / M6） | 显示「死亡归零」归零前后 Lv / 经验 / 灵石；已绑定槽位时底部提示「归零已写入存档 · 槽位 N」（未绑定则「尚未绑定存档槽位 · 本次归零不会落盘」）；`Enter` 重新登录：等级 1 / 0 经验 / 0 灵石，清空消耗品与装备，**保留任务进度与关键 / 任务道具**，回到云栖镇传送阵旁（已组队则队友随行）；`Esc` 返回标题 |
@@ -194,6 +199,36 @@ build\bin\zhongshengzhimen.exe --rebind Attack=K
 动作名（区分大小写）：`MoveUp MoveDown MoveLeft MoveRight Attack Teleport Domain Dodge Interact TeamCommand QuestPanel Confirm Pause ToggleFullscreen DebugOverlay DebugTeleport DebugShake DebugDeath DebugEnding DebugHurt DebugXp DebugRace DebugRed DebugAlly UseHeal UseMp DebugMap DebugStory`（M5 新增 `UseHeal` R / `UseMp` T / `DebugMap` F12 / `DebugStory` P）。
 
 诊断行字段：基础 `map= player= tile= camera= shake= blocked= debug= state= hp= combo= kills= enemies= lv= race= xp= pool= mp= spirit= red= wolf_pool=`；M4 追加 `tp_cd= domain_cd= domain= out= team= allies= ally_hp= ally_revive= ally_pos=`；M5 追加 `equip=<武器攻/饰品防/饰品速加成>`、`map_id=<地图 id>`、`main=<当前主线 id|none>`、`side_active=<进行中或可交付支线数>`、`side_done=<已完成支线数>`、`keys=<关键+任务道具数>`、`portals=<已解锁传送阵数>`、`trial=<试炼中 0/1>`、`trial_wave=<当前波次>`、`boss_phase=<0–3>`、`cut=<演出中 0/1>`、`interact=<当前可交互物 id|->`（`mp` 显示一位小数）；**M6 追加** `minimap=<0/1>`、`tutorial=<0–6，6=完成或未启用>`、`slot=<绑定槽位 1–3|0>`、`play=<游玩秒数>`、`bgm=<town|explore|boss|->`。其它场景诊断：`scene=Title selected=n`、`scene=Pause selected=n`、`scene=Load selected=n s0=normal|dead|empty|c... s1=.. s2=..`、`scene=Settings page=main|keys row=n master=.. sfx=.. music=.. fullscreen=.. minimap=.. capturing=.. keys=..`、`scene=Death saved-slot=n`（0 = 未写档）。
+
+### M8 优化与扩展（v0.9.0）
+
+| 项 | 实现 |
+|---|---|
+| 联网调研 + 新功能「等级之眼」 | 检索 GitHub / Gitee / 设定文（`ewanqian/portal-of-all-beings` 为 JS 文本游戏，无 C++ 可复用；话本 / 搜狐 / B站 众生之门规则文：死亡归零、红名、30% 经验、狼族十米共享血条、Lv10「等级之眼」可见他人等级等）。落地：`Enemy::Draw(bool showLevel)` 名牌默认只显示名字，持有「等级之眼」（`Inventory::has_eye()`）时才追加 ` Lv%d`；`WorldScene::DrawEntities` 传入该标志，Boss 名牌同步遵循 |
+| BGM 流式 Music + OGG | `tools/convert_bgm_ogg.py` 用 `soundfile` 把 3 首 BGM 压成 Vorbis OGG（`assets/bgm/{town,explore,boss}.ogg`，71K / 89K / 109K；原 WAV 2.9MB 已删除），`Assets` 改为 `LoadMusicStreamFromMemory` + `loop` + 每帧 `UpdateMusicStream` + `SetMusicVolume`（内存缓冲避开中文路径 `fopen`），`PlayBgm` 调用方改用 `.ogg` |
+| 小地图 / 地图层缓存 | `TileMap::EnsureLayerCache` 预渲染整图 ground + decor 到 RenderTexture，`Draw` 每帧 1 次 `DrawTextureRec`（失败回退逐格）；`WorldScene::EnsureMinimapCache` 按地图 id 烘焙小地图底图，`DrawMinimap` 只贴 1 次图 + 画动态点位；统一在 `WorldScene::Update` 开头 `EnsureRenderCaches()` 烘焙（非 `BeginTextureMode` 嵌套） |
+| 拆分 WorldScene | `WorldScene.cpp` 1600 行（生命周期 / 更新 / 世界绘制）· `WorldSceneHud.cpp`（HUD / 小地图 / 调试面板 / 缓存）· `WorldSceneM5.cpp` 1480 行（M5 逻辑）· `WorldSceneM5Draw.cpp`（M5 物件绘制 + 任务 / Boss / 演出 HUD）；编译零警告 |
+| 启动界面小黑立绘 | `assets/art/title_xiaohei.png`（透明底 640×640，含灵力光球），`TitleScene::DrawXiaoheiArt`：落地投影 + 背光柔光 + 呼吸轻浮 + 开场淡入，纹理缺失自动回退程序化 `DrawCat`；截图 `docs/screenshots/m8_title.png` |
+| 敌人数值表 JSON 化 | `assets/data/enemies.json`（16 条完整定义）；`Enemy.cpp` 首次访问通过 `Assets::LoadJson` 加载，字段缺失 / 非法时打印警告并回退内置 `kDefs`；`EnemyDefsFromJson()` 供单测；`tools/balance_report.py` 改为读 JSON 重生 `docs/BALANCE.md` |
+| 手柄支持 | `Input` 增加 Xbox 布局默认映射（摇杆 / 十字键移动 + A/X/B/Y + RB/LB + RT/LT + Select/Start），`MoveAxis` 支持摇杆模拟量并归一化；启动打印 `[input] gamepad=N name=...` |
+| CMakePresets + LTO + strip | `CMakePresets.json`（release / debug / debug-asan / ci）；Release 下 `CheckIPOSupported` 启用 LTO，MinGW 加 `-ffunction-sections -fdata-sections` 与 `-Wl,--gc-sections -s`；`zhongshengzhimen.exe` 3.66MB、`zsm_tests.exe` 2.68MB（无调试段 / 符号表） |
+| 测试与发布包 | 单元测试新增 `TestEnemyDefsJson`，共 **8 组 340 checks** 全通过；`dist/zhongshengzhimen-v0.9.0-win64.zip`（`build.bat` 一键构建 + 测试 + 打包校验）；截图 `docs/screenshots/m8_title.png`、`m8_world_town.png`、`m8_load_corrupt.png` |
+
+以下为 M8 冒烟验证示例（`v0.9.0`）：
+
+```powershell
+$exe = "D:\ai\罗小黑战记\build\bin\zhongshengzhimen.exe"
+# 标题：小黑立绘 + 页脚 v0.9.0 · M8 优化与扩展 + [bgm] play town
+& $exe --smoke-test --start title --frames 70 --screenshot C:\temp\m8_title.png
+# 云栖镇：地图层缓存 + 小地图缓存 + [enemies] loaded 16 defs from data/enemies.json
+& $exe --smoke-test --start world --map town --frames 60 --screenshot C:\temp\m8_world_town.png
+# F12 连续切换五图（town → forest → wolfplain → ruins → rift），逐图重建地图层 / 小地图缓存
+& $exe --smoke-test --start world --map town --frames 360 --combat-log --script "15:DebugOverlay:press;60:DebugMap:press;120:DebugMap:press;180:DebugMap:press;240:DebugMap:press"
+# 灵森林移动 + 攻击 + 闪避（enemies.json 数值 + OGG BGM）
+& $exe --smoke-test --start world --map forest --frames 240 --combat-log --script "20:MoveRight:down;90:MoveRight:up;100:Attack:press;130:Attack:press;160:Attack:press;190:Dodge:press"
+# 单元测试（8 组 340 checks）
+& "D:\ai\罗小黑战记\build\bin\zsm_tests.exe"
+```
 
 ### 测试与发布（M7 已实现，v0.8.0）
 
@@ -350,7 +385,7 @@ $exe = "D:\ai\罗小黑战记\build\bin\zhongshengzhimen.exe"
 | `docs/screenshots/` | 验收截图（`m0_title.png`、`m1_*.png`、`m2_*.png`、`m3_*.png`、`m4_*.png`、`m5_*.png` ×14、`m6_*.png` ×9、`m7_title.png`、`m7_load_corrupt.png`） |
 | `tests/test_main.cpp` | 单元测试（M7-1：7 组 316 checks，CTest 目标 `zsm_tests`，链接 `zsm_game`） |
 | `src/app/` | 应用外壳：`Game` 主循环 / 脚本输入 / 场景栈 / 1280×720 RenderTexture 等比 letterbox、`Scene` 接口、`SceneStack` |
-| `src/core/` | 常量与版本（`Config.h` 0.8.0）、路径解析、UTF-8 工具、中文字体、`Assets` 资源缓存（贴图 / JSON / 音效 / BGM 循环与音量主控）、`Input` 键位映射（动作名 / 键名 / 输入脚本）、`Settings`（M6 `settings.json`：音量 / 全屏 / 小地图 / 键位；M7 版本统一 `kVersion`） |
+| `src/core/` | 常量与版本（`Config.h` 0.9.0）、路径解析、UTF-8 工具、中文字体、`Assets` 资源缓存（贴图 / JSON / 音效 / BGM 循环与音量主控）、`Input` 键位映射（动作名 / 键名 / 输入脚本）、`Settings`（M6 `settings.json`：音量 / 全屏 / 小地图 / 键位；M7 版本统一 `kVersion`） |
 | `src/world/` | `Tileset` 占位图集与 art 瓦片加载、`TileMap` 瓦片地图与碰撞（`MapObject` 交互物、`pack` 狼群、`area` 触发区）、`CameraController` 摄像机、`Collision` 移动 / 视线 / 找空位 / 带半径直线检测 / 网格 BFS 寻路 |
 | `src/entity/` | `Animator` 动画轨道、`Entity` 实体基类、`Player` 玩家（成长 / 种族 / 红名 / 灵力 / 传送 / 领域 / 装备加成 / 丹药 / M7 脱战回血；M6 精灵帧优先绘制）、`Enemy`（16 种 `EnemyKind`）、`Companion` 队友（小白 / 阿根 / 山新；M6 精灵帧优先绘制） |
 | `src/combat/` | `Combat` 数值与判定（爪击段表 / 伤害公式 / 扇形命中 / M4 技能常量 / M7 `kHpRegenOutOfCombatPct`）、`Effects` 伤害数字·粒子·爪痕·光束·光环 |

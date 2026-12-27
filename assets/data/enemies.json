@@ -1,0 +1,118 @@
+{
+  "_comment": "众生之门 敌人数值表（M8 数据化）。运行时由 Enemy.cpp 加载；缺失或解析失败时回退内置默认表。可用 tools/balance_report.py 重新生成本文件的数值平衡报告。",
+  "version": 1,
+  "enemies": [
+    {
+      "id": "imp", "name": "小妖学徒", "race": "demon", "hostility": "always", "red_name": false, "player_like": false, "level": 2,
+      "stats": { "hp": 55, "atk": 8, "def": 1, "speed": 150, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 12, "aggro": 150, "leash": 260, "trigger": 46, "range": 52, "arc": 100, "mult": 1.0,
+      "hit_time": 0.36, "duration": 0.62, "cooldown": 1.15, "knock": 26, "patrol_scale": 0.55,
+      "xp_pool": 110, "spirit_min": 5, "spirit_max": 8, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "bandit", "name": "抢怪的玩家", "race": "human", "hostility": "always", "red_name": false, "player_like": true, "level": 3,
+      "stats": { "hp": 70, "atk": 10, "def": 2, "speed": 160, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 12, "aggro": 220, "leash": 360, "trigger": 50, "range": 56, "arc": 100, "mult": 1.0,
+      "hit_time": 0.30, "duration": 0.58, "cooldown": 1.0, "knock": 34, "patrol_scale": 0.50,
+      "xp_pool": 230, "spirit_min": 8, "spirit_max": 12, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "wolf", "name": "狼", "race": "beast", "hostility": "always", "red_name": false, "player_like": false, "level": 5,
+      "stats": { "hp": 60, "atk": 14, "def": 3, "speed": 190, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 11, "aggro": 200, "leash": 420, "trigger": 48, "range": 54, "arc": 100, "mult": 1.0,
+      "hit_time": 0.34, "duration": 0.60, "cooldown": 1.05, "knock": 22, "patrol_scale": 0.55,
+      "xp_pool": 420, "spirit_min": 10, "spirit_max": 15, "per_wolf_hp": 60, "skittish": false
+    },
+    {
+      "id": "guard", "name": "出生镇守卫", "race": "human", "hostility": "only_red", "red_name": false, "player_like": true, "level": 5,
+      "stats": { "hp": 180, "atk": 16, "def": 6, "speed": 170, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 13, "aggro": 170, "leash": 220, "trigger": 52, "range": 58, "arc": 100, "mult": 1.0,
+      "hit_time": 0.32, "duration": 0.60, "cooldown": 1.10, "knock": 30, "patrol_scale": 0.40,
+      "xp_pool": 0, "spirit_min": 0, "spirit_max": 0, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "wanderer", "name": "踏青玩家", "race": "human", "hostility": "neutral", "red_name": false, "player_like": true, "level": 4,
+      "stats": { "hp": 95, "atk": 13, "def": 3, "speed": 165, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 12, "aggro": 200, "leash": 240, "trigger": 50, "range": 56, "arc": 100, "mult": 1.0,
+      "hit_time": 0.32, "duration": 0.58, "cooldown": 1.0, "knock": 28, "patrol_scale": 0.50,
+      "xp_pool": 420, "spirit_min": 8, "spirit_max": 14, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "chilian", "name": "红名「赤练」", "race": "human", "hostility": "always", "red_name": true, "player_like": true, "level": 7,
+      "stats": { "hp": 220, "atk": 20, "def": 6, "speed": 180, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 13, "aggro": 260, "leash": 420, "trigger": 54, "range": 62, "arc": 110, "mult": 1.0,
+      "hit_time": 0.34, "duration": 0.62, "cooldown": 1.05, "knock": 34, "patrol_scale": 0.45,
+      "xp_pool": 1090, "spirit_min": 15, "spirit_max": 22, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "guizhen", "name": "红名「鬼针」", "race": "human", "hostility": "always", "red_name": true, "player_like": true, "level": 9,
+      "stats": { "hp": 290, "atk": 26, "def": 8, "speed": 190, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 13, "aggro": 280, "leash": 460, "trigger": 56, "range": 68, "arc": 100, "mult": 1.0,
+      "hit_time": 0.30, "duration": 0.58, "cooldown": 0.95, "knock": 36, "patrol_scale": 0.45,
+      "xp_pool": 2280, "spirit_min": 18, "spirit_max": 26, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "rabbit", "name": "野兔", "race": "beast", "hostility": "neutral", "red_name": false, "player_like": false, "level": 1,
+      "stats": { "hp": 26, "atk": 5, "def": 0, "speed": 170, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 9, "aggro": 130, "leash": 160, "trigger": 0, "range": 0, "arc": 0, "mult": 1.0,
+      "hit_time": 0.30, "duration": 0.50, "cooldown": 1.0, "knock": 0, "patrol_scale": 0.60,
+      "xp_pool": 40, "spirit_min": 2, "spirit_max": 4, "per_wolf_hp": 0, "skittish": true
+    },
+    {
+      "id": "deer", "name": "林鹿", "race": "beast", "hostility": "neutral", "red_name": false, "player_like": false, "level": 1,
+      "stats": { "hp": 38, "atk": 6, "def": 0, "speed": 185, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 11, "aggro": 150, "leash": 200, "trigger": 0, "range": 0, "arc": 0, "mult": 1.0,
+      "hit_time": 0.30, "duration": 0.50, "cooldown": 1.0, "knock": 0, "patrol_scale": 0.55,
+      "xp_pool": 40, "spirit_min": 2, "spirit_max": 5, "per_wolf_hp": 0, "skittish": true
+    },
+    {
+      "id": "boar", "name": "野猪", "race": "beast", "hostility": "always", "red_name": false, "player_like": false, "level": 3,
+      "stats": { "hp": 95, "atk": 12, "def": 3, "speed": 165, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 13.5, "aggro": 170, "leash": 300, "trigger": 52, "range": 60, "arc": 100, "mult": 1.05,
+      "hit_time": 0.36, "duration": 0.64, "cooldown": 1.15, "knock": 44, "patrol_scale": 0.50,
+      "xp_pool": 230, "spirit_min": 8, "spirit_max": 13, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "ruinguard", "name": "遗迹守卫", "race": "demon", "hostility": "always", "red_name": false, "player_like": false, "level": 8,
+      "stats": { "hp": 260, "atk": 24, "def": 8, "speed": 170, "crit": 0.05, "crit_mult": 1.5 },
+      "radius": 15, "aggro": 220, "leash": 420, "trigger": 58, "range": 70, "arc": 110, "mult": 1.15,
+      "hit_time": 0.42, "duration": 0.74, "cooldown": 1.25, "knock": 40, "patrol_scale": 0.40,
+      "xp_pool": 1610, "spirit_min": 25, "spirit_max": 40, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "chixiao", "name": "围剿·赤霄", "race": "human", "hostility": "always", "red_name": false, "player_like": true, "level": 12,
+      "stats": { "hp": 420, "atk": 30, "def": 12, "speed": 180, "crit": 0.07, "crit_mult": 1.5 },
+      "radius": 14, "aggro": 240, "leash": 520, "trigger": 58, "range": 68, "arc": 110, "mult": 1.10,
+      "hit_time": 0.38, "duration": 0.68, "cooldown": 1.10, "knock": 38, "patrol_scale": 0.45,
+      "xp_pool": 5390, "spirit_min": 0, "spirit_max": 0, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "mobai", "name": "围剿·墨白", "race": "human", "hostility": "always", "red_name": false, "player_like": true, "level": 12,
+      "stats": { "hp": 340, "atk": 34, "def": 10, "speed": 175, "crit": 0.07, "crit_mult": 1.5 },
+      "radius": 13, "aggro": 260, "leash": 520, "trigger": 56, "range": 66, "arc": 100, "mult": 1.10,
+      "hit_time": 0.36, "duration": 0.64, "cooldown": 1.05, "knock": 30, "patrol_scale": 0.45,
+      "xp_pool": 5390, "spirit_min": 0, "spirit_max": 0, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "qinglan", "name": "围剿·青岚", "race": "human", "hostility": "always", "red_name": false, "player_like": true, "level": 13,
+      "stats": { "hp": 400, "atk": 36, "def": 11, "speed": 190, "crit": 0.08, "crit_mult": 1.5 },
+      "radius": 13, "aggro": 280, "leash": 520, "trigger": 54, "range": 62, "arc": 100, "mult": 1.05,
+      "hit_time": 0.32, "duration": 0.60, "cooldown": 1.0, "knock": 26, "patrol_scale": 0.50,
+      "xp_pool": 6860, "spirit_min": 0, "spirit_max": 0, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "juntian", "name": "钧天", "race": "human", "hostility": "always", "red_name": false, "player_like": true, "level": 15,
+      "stats": { "hp": 900, "atk": 42, "def": 16, "speed": 185, "crit": 0.10, "crit_mult": 1.6 },
+      "radius": 17, "aggro": 340, "leash": 900, "trigger": 62, "range": 76, "arc": 110, "mult": 1.35,
+      "hit_time": 0.42, "duration": 0.78, "cooldown": 1.35, "knock": 46, "patrol_scale": 0.50,
+      "xp_pool": 10570, "spirit_min": 0, "spirit_max": 0, "per_wolf_hp": 0, "skittish": false
+    },
+    {
+      "id": "patrol", "name": "历练玩家", "race": "human", "hostility": "neutral", "red_name": false, "player_like": true, "level": 11,
+      "stats": { "hp": 300, "atk": 26, "def": 9, "speed": 175, "crit": 0.06, "crit_mult": 1.5 },
+      "radius": 13, "aggro": 200, "leash": 300, "trigger": 54, "range": 62, "arc": 100, "mult": 1.0,
+      "hit_time": 0.34, "duration": 0.62, "cooldown": 1.05, "knock": 32, "patrol_scale": 0.50,
+      "xp_pool": 4500, "spirit_min": 20, "spirit_max": 30, "per_wolf_hp": 0, "skittish": false
+    }
+  ]
+}

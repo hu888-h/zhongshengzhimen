@@ -46,6 +46,10 @@ public:
     // 通过资源缓存加载：assetId → assets/<relPath>
     // JSON 结构：width / height / tile_size / layers{ground, decor, collision} / objects / spawns
     // 网格既支持行数组 [[...], ...] 也支持一维数组
+    TileMap() = default;
+    ~TileMap();
+    TileMap(const TileMap&) = delete;
+    TileMap& operator=(const TileMap&) = delete;
     bool Load(std::string_view assetId, std::string_view relPath);
 
     bool IsLoaded() const { return width_ > 0 && height_ > 0; }
@@ -70,7 +74,13 @@ public:
     const std::vector<MapObject>& objects() const { return objects_; }
     const std::vector<MapEnemy>& enemies() const { return enemies_; }
 
-    // 绘制地面层 + 装饰层（世界坐标：在 BeginMode2D 内调用，只画镜头可见范围）
+    // M8：把地面层 + 装饰层预渲染到地图级 RenderTexture（整图 1 次贴图）。
+    // 必须在 BeginMode2D / BeginTextureMode 之外调用（例如 Update 开头）；失败时静默回退逐格绘制。
+    void EnsureLayerCache(Texture2D tileset) const;
+    void ReleaseLayerCache() const;
+    bool layer_cache_ready() const { return layerTex_.id != 0; }
+
+    // 绘制地面层 + 装饰层（世界坐标：在 BeginMode2D 内调用；优先使用预渲染缓存 1 次 DrawTextureRec）
     void Draw(Texture2D tileset, const Camera2D& camera, Vector2 viewSize) const;
     // 调试：碰撞格高亮 + 网格 + 实心对象
     void DrawCollisionOverlay(const Camera2D& camera, Vector2 viewSize) const;
@@ -91,6 +101,12 @@ private:
     std::vector<MapObject> objects_;
     std::vector<MapEnemy> enemies_;
     Vector2 playerStart_{0.0f, 0.0f};
+
+    // M8：地图层预渲染缓存（ground + decor）
+    mutable RenderTexture2D layerTex_{};
+    mutable int layerTexTilesetId_ = 0;
+    mutable int layerTexW_ = 0;
+    mutable int layerTexH_ = 0;
 };
 
 }  // namespace zszm

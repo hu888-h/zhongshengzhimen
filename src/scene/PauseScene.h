@@ -8,7 +8,7 @@ namespace zszm {
 
 namespace pause_text {
 inline constexpr std::string_view kTitle = "暂停";
-inline constexpr std::string_view kSubtitle = "众生之门 · M7 测试与发布";
+inline constexpr std::string_view kSubtitle = "众生之门 · M8 优化与扩展";
 inline constexpr std::string_view kItemResume = "继续游戏";
 inline constexpr std::string_view kItemSettings = "设置";
 inline constexpr std::string_view kItemTitle = "返回标题";

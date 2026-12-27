@@ -104,6 +104,13 @@ bool ParseInputScript(std::string_view script, std::vector<InputScriptEvent>& ou
 
 // 按键显示名（设置界面 / 提示用）："J" / "空格" / "Shift" / "鼠标左键" / "未知"
 std::string KeyDisplayName(int key);
+
+// ---- M8：手柄（Xbox 布局）默认映射 ----
+// 左摇杆 / 十字键移动 · A 确认+交互 · X 攻击 · B 闪避 · Y 传送 · RB 领域 · LB 队友指令
+// RT 回春丹 · LT 聚灵丹 · Select(Tab) 小地图开关 · Start 暂停
+// 返回当前可用手柄数量（最多 4 个，取第一个已连接的手柄生效）
+int ConnectedGamepads();
+std::string GamepadDisplayName(int index);
 // 按键名 → 键码（--rebind 命令行用）：支持单字母、数字、空格分隔的常见名；解析失败返回 kKeyNone
 int KeyFromName(std::string_view name);
 

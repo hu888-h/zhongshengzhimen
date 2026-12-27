@@ -100,7 +100,7 @@ void EndingScene::OnEnter(Game& game) {
     texts.push_back("感谢游玩");
     Fonts::Instance().EnsureUiTexts(texts);
     // M6：尾声切回宁静的小镇 BGM
-    Assets::Instance().PlayBgm("town", "bgm/town.wav");
+    Assets::Instance().PlayBgm("town", "bgm/town.ogg");
 }
 
 void EndingScene::Update(Game& game, float dt) {

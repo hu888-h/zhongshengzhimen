@@ -75,6 +75,7 @@ struct EnemyDef {
 
 const EnemyDef* EnemyDefByKind(EnemyKind kind);
 bool EnemyKindFromId(std::string_view id, EnemyKind& out);
+bool EnemyDefsFromJson();  // M8：是否成功从 assets/data/enemies.json 加载数值表（失败回退内置 kDefs）
 bool IsPlayerNpcKind(EnemyKind kind);  // 踏青玩家 / 红名赤练 / 红名鬼针
 
 class Enemy final : public Entity {
@@ -157,7 +158,7 @@ public:
     bool provoked() const { return provoked_; }
     bool Removable() const { return state_ == EnemyState::Dead && stateTime_ >= 0.9f; }
 
-    void Draw() const;       // 世界坐标（BeginMode2D 内）
+    void Draw(bool showLevel = false) const;  // 世界坐标（BeginMode2D 内）；M8：showLevel=持有「等级之眼」时名牌追加 Lv
     void DrawDebug() const;  // 调试覆盖层
 
 private:

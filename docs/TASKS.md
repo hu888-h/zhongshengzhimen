@@ -3,7 +3,7 @@
 > 同人游戏，设定取自 TV 动画《罗小黑战记·众生之门篇》（第 29–40 集）。
 > 技术栈：C++20 · CMake · Ninja · raylib 5.5 · nlohmann/json · Windows（MinGW-w64 g++ 16.1）
 > 状态图例：⬜ 未开始 · 🟨 进行中 · ✅ 完成
-> 当前进度：**M0 ✅ · M1 ✅ · M2 ✅ · M3 ✅ · M4 ✅ · M5 ✅ · M6 ✅ · M7 ✅ 完成**（2026-12-26，v0.8.0）· 全部里程碑完成，已发布 GitHub 仓库 `hu888-h/zhongshengzhimen`
+> 当前进度：**M0 ✅ · M1 ✅ · M2 ✅ · M3 ✅ · M4 ✅ · M5 ✅ · M6 ✅ · M7 ✅ · M8 ✅ 完成**（2026-12-27，v0.9.0）· 已发布 GitHub 仓库 `hu888-h/zhongshengzhimen`
 
 ## 一、设计概要
 
@@ -11,7 +11,7 @@
 |---|---|
 | 类型 | 2D 俯视角动作冒险（单机） |
 | 画面 | 1280×720 窗口，60 FPS，可缩放 |
-| 操作 | WASD 移动 / J 攻击 / K 传送 / L 领域 / Q 队友指令 / Shift 闪避 / E 交互 / Tab 任务 / Esc 暂停 |
+| 操作 | 键盘：WASD 移动 / J 攻击 / K 传送 / L 领域 / Q 队友指令 / Shift 闪避 / E 交互 / Tab 任务 / Esc 暂停；手柄（M8）：左摇杆 / 十字键移动 · X 攻击 · Y 传送 · B 闪避 · A 确认+交互 · RB 领域 · LB 队友指令 · RT 回春丹 · LT 聚灵丹 · Select 小地图 · Start 暂停 |
 | 单局时长 | 主线 30–60 分钟 |
 | 核心循环 | 探索 → 接任务 → 战斗击杀 → 按 30% 规则拿经验升级 → 推进主线 → 高危区 → 终局战 |
 
@@ -34,22 +34,23 @@
 
 ```
 罗小黑战记/
-├─ CMakeLists.txt   （VERSION 0.8.0；zsm_game 静态库 + zhongshengzhimen + zsm_tests + CTest）
+├─ CMakeLists.txt   （VERSION 0.9.0；zsm_game 静态库 + zhongshengzhimen + zsm_tests + CTest；Release LTO + gc-sections + strip）
+├─ CMakePresets.json（release / debug / debug-asan / ci 预设）
 ├─ build.bat        （一键：configure → build → ctest → tools\package.py）
 ├─ README.md
 ├─ .gitignore
 ├─ docs/            TASKS.md · DESIGN.md · BALANCE.md · OPTIMIZATION.md · screenshots/（m0–m7）
 ├─ dist/            zhongshengzhimen-v0.8.0-win64.zip（打包产物，不入库）
-├─ tools/           gen_m1_map.py · gen_m5_maps.py（五张地图生成器）· gen_sfx.py · gen_art.py · gen_music.py · balance_report.py（M7 平衡报告）· package.py（M7 打包）
-├─ tests/           test_main.cpp（M7 单元测试，316 checks）
+├─ tools/           gen_m1_map.py · gen_m5_maps.py · gen_sfx.py · gen_art.py · gen_music.py · convert_bgm_ogg.py（WAV→OGG）· balance_report.py（读 enemies.json）· package.py
+├─ tests/           test_main.cpp（单元测试，8 组 340 checks）
 ├─ third_party/     raylib/（5.5 源码）  nlohmann/json.hpp
-├─ assets/          fonts/  art/  maps/  sfx/  bgm/
+├─ assets/          fonts/  art/  maps/  sfx/  bgm/（.ogg）  data/enemies.json
 ├─ src/
 │  ├─ main.cpp
 │  ├─ app/          Game / SceneStack / Scene
 │  ├─ core/         Config / Input / Assets / Fonts / Paths / Utf8 / Settings
 │  ├─ world/        Tileset / TileMap / CameraController / Collision
-│  ├─ scene/        Title / World / Pause / Death / Ending / SceneTexts / DialogueScene / ShopScene / LoadScene / SettingsScene / WorldSceneM5.cpp
+│  ├─ scene/        Title / World(+Hud/M5/M5Draw 拆分) / Pause / Death / Ending / SceneTexts / DialogueScene / ShopScene / LoadScene / SettingsScene
 │  ├─ entity/       Animator / Entity / Player / Enemy / Companion
 │  ├─ combat/       Combat / Effects
 │  └─ system/       Progression · Inventory · Quest · Story · SaveSystem · WorldPersist
@@ -144,11 +145,23 @@
 - **验收**：✅ 通过 —— `build.bat` 一键完成构建 + 单元测试（316 checks）+ 打包校验；`ctest` 0.29s 全通过；长时运行 / 损坏存档 / 损坏设置 / 全流程冒烟回归通过；双击 / 解压 `dist/zhongshengzhimen-v0.8.0-win64.zip` 内 exe 即可游玩（静态链接，不依赖 MinGW DLL）。
 - ✅ **仓库发布与联网优化调研（2026-12-27）**：GitHub 创建公开仓库 `hu888-h/zhongshengzhimen` 并推送 v0.8.0（`main`，提交 `0860292`，含 `.gitignore`：忽略 `build/`、`dist/`、`saves/`、`settings.json` 等）；联网检索 raylib 官方模板 / raylib-extras RPGExample / raylib-arpg / IvyRPG / CMake 与 fonttools 文档等资料，对照本仓库产出 `docs/OPTIMIZATION.md`（P0：字体子集化 30.6MB、剔除 `raylib/examples` 56MB、GitHub Actions CI、小地图/地图层 RenderTexture 缓存；P1：BGM 改 Music 流式 + OGG、CMakePresets/LTO/strip、冒烟纳入 CTest、sanitizer/clang-tidy、存档 `.bak` 与版本迁移、LICENSE/NOTICE/图标/Release；P2：拆分 WorldScene、数值 JSON 化、渲染细节）。调研结论仅形成建议，尚未改代码。
 
+### M8 优化与扩展（v0.9.0，2026-12-27）
+- ✅ **M8-1 联网调研与功能新增（等级之眼）**：检索 GitHub / Gitee / 设定文——`ewanqian/portal-of-all-beings`（MIT，JS 文本游戏，无 C++ 可复用）、`gitee.com/leader-mc/xiaoheiwo-community-y`、话本 / 搜狐 / B站 众生之门规则文（死亡归零、红名、30% 经验、Lv10「等级之眼」可见他人等级、狼族十米共享血条、十三种专属道具）。落地新功能：`Enemy::Draw(bool showLevel)` 名牌默认只显示名字，仅当玩家持有「等级之眼」（`Inventory::has_eye()`，`WorldScene::DrawEntities` 传入）时追加 ` Lv%d`；Boss 钧天名牌同步遵循该规则；其余十三道具 / 等级之眼获取链沿用既有任务信物。
+- ✅ **M8-2 BGM 改流式 Music + OGG**：新增 `tools/convert_bgm_ogg.py`（运行环境自带 `soundfile`，`sf.write(format="OGG", subtype="VORBIS")`；默认删除 WAV，`--keep-wav` 保留），`assets/bgm/{town,explore,boss}.ogg`（71K / 89K / 109K，原 WAV 合计 2.9MB）；`Assets` 改 `LoadMusicStreamFromMemory` + `loop` + 每帧 `UpdateMusicStream` + `SetMusicVolume`（内存缓冲避开中文路径 fopen，`Shutdown` 先 `StopBgm`），标题 / 结局 / 世界 4 处 `PlayBgm` 路径改 `.ogg`；`gen_music.py` 仍产出 WAV，再由转换脚本压成 OGG。
+- ✅ **M8-3 小地图 / 地图层 RenderTexture 缓存**：`TileMap::EnsureLayerCache` 把 ground + decor 整图预渲染成地图级 RenderTexture（`TileMap::Draw` 缓存可用时 1 次 `DrawTextureRec`，否则回退逐格绘制；`Load` / 析构 `ReleaseLayerCache`）；`WorldScene::EnsureMinimapCache` 按地图 id 烘焙小地图底图（`minimapTex_` + `minimapTexKey_`），`DrawMinimap` 每帧 1 次贴图 + 动态点位，缓存未就绪回退逐格。两者统一在 `WorldScene::Update` 开头 `EnsureRenderCaches()` 烘焙（避开 `BeginTextureMode(target_)` 嵌套 FBO 问题）。
+- ✅ **M8-4 拆分 WorldScene（4488 → 四文件）**：`WorldScene.cpp` 1600 行（生命周期 / 更新 / 世界绘制）+ `WorldSceneHud.cpp`（HUD / 小地图 / 调试面板 / 渲染缓存 ~700 行）+ `WorldSceneM5.cpp` 1480 行（M5 逻辑）+ `WorldSceneM5Draw.cpp`（M5 物件绘制 + 任务 / Boss / 演出 HUD ~390 行）；清理迁移后未使用的匿名辅助函数，`-Wall -Wextra -Wpedantic` 无警告。
+- ✅ **M8-5 启动界面人物建模优化**：生成透明底 640×640 小黑立绘 `assets/art/title_xiaohei.png`（含右上灵力光球，281KB），`TitleScene` 新增 `DrawXiaoheiArt`：脚底对齐地面、呼吸轻浮（±3.2px，1.55Hz）、落地投影、背光柔光与开场淡入；纹理缺失时自动回退程序化 `DrawCat` 剪影；截图 `docs/screenshots/m8_title.png`。
+- ✅ **M8-6 敌人数值表 JSON 化**：`assets/data/enemies.json`（16 条，字段含 id / name / race / hostility / red_name / player_like / level / stats / 全部 AI 行为参数 / xp_pool / spirit / per_wolf_hp / skittish）；`Enemy.cpp` 首次访问时用 `Assets::LoadJson("data/enemies","data/enemies.json")` 加载（字符串 `unique_ptr` 保活），字段缺失 / 非法 / 未覆盖 16 种时打印警告并回退内置 `kDefs`；`EnemyDefsFromJson()` 供单测；`tools/balance_report.py` 改为直接读 JSON 重生 `docs/BALANCE.md`（数值与 v0.8.0 表一致）。
+- ✅ **M8-7 手柄支持 + 渲染细节**：`Input` 加入 Xbox 布局默认映射（左摇杆模拟量 + 十字键移动，`MoveAxis` 叠加归一化，死区 0.28；A 确认/交互、X 攻击、B 闪避、Y 传送、RB 领域、LB 队友指令、RT 回春丹、LT 聚灵丹、Select 小地图、Start 暂停；`ConnectedGamepads` / `GamepadDisplayName`，`Game` 启动打印 `[input] gamepad=N name=...`；手柄不参与键位重绑定）；渲染细节：标题立绘背光、地图 / 小地图缓存、M8 截图验证 HUD 与文字无回归。
+- ✅ **M8-8 CMakePresets + LTO + strip**：新增 `CMakePresets.json`（release 输出 build/ 兼容打包；debug → build/debug；debug-asan 供 WSL gcc/clang；ci）；`CMakeLists.txt` Release 下 `CheckIPOSupported` 启用 `INTERPROCEDURAL_OPTIMIZATION_RELEASE`（`ZSM_ENABLE_LTO`，实测 `ZSM: LTO enabled for Release`，lto-wrapper 4 / 13 LTRANS jobs），MinGW 编译 `-ffunction-sections -fdata-sections`、链接 `-Wl,--gc-sections -s`；`zhongshengzhimen.exe` 3.66MB（strip 后无调试段 / 符号表），`zsm_tests.exe` 2.68MB。
+- ✅ **M8-9 回归测试、打包与文档**：单元测试 340 checks（新增 `TestEnemyDefsJson` 校验 JSON 加载的 16 条数值字段）；冒烟 exit=0：title（`[bgm] play town`、页脚 v0.9.0）、town（小地图缓存 / 地图层缓存截图）、forest 战斗脚本、调试 F12 连续切五图（town→forest→wolfplain→ruins→rift，缓存逐图重建）、损坏 `slot3.json` → `scene=Load ... s2=corrupt` 与 `--load 3 ok=0` 回退标题、`--start ending`；重打包 `dist/zhongshengzhimen-v0.9.0-win64.zip` 并 `package.py --check`；截图 `docs/screenshots/m8_title.png`、`m8_world_town.png`、`m8_load_corrupt.png`；文档同步 README / DESIGN / TASKS / OPTIMIZATION / BALANCE。
+- **验收**：✅ 通过 —— `cmake --preset release` + `cmake --build --preset release` + `ctest --preset release` 全通过；`build.bat` 一键构建 + 340 checks + 打包校验通过。
+
 ## 三、二期可选
 
 - 局域网联机
 - 更多种族与技能树
 - Boss 玩家系统（申请扮演 Boss）
-- 手柄支持
+- 手柄支持（M8 已实现 Xbox 布局映射；自定义手柄键位待做）
 - 地图编辑器 / Mod
-- 按 `docs/OPTIMIZATION.md` 落地优化：字体子集化、CI、BGM 流式、小地图缓存、WorldScene 拆分等
+- 按 `docs/OPTIMIZATION.md` 继续落地：字体子集化、剔除 raylib/examples、GitHub Actions CI、LICENSE/NOTICE 等（M8 已落地 BGM 流式 + OGG、小地图 / 地图层缓存、WorldScene 拆分、敌人数值 JSON、CMakePresets / LTO / strip、手柄、等级之眼）
